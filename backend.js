@@ -38,6 +38,13 @@ const session = sb ? sb.auth.getSession().then(r => r.data.session) : Promise.re
 window.claude = { use: async k => { const s = await session; return k === 'user' ? { canEdit: async () => !!s } : !s ? null : k === 'db' ? db : k === 'assets' ? assets : null; } };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) for (const c in subs) load(c).catch(() => {}); });
 
+// 방문자용 책장
+window.publicShelf = async () => { if (!sb) return []; const { data, error } = await sb.rpc('public_shelf'); return error ? null : data; };
+// 여러 개를 한 번에 저장하고 화면을 새로 고침
+const COLS = ['games', 'plays', 'bgg', 'ledger'];
+window.bulkPut = async rows => { for (let i = 0; i < rows.length; i += 200) ok(await sb.from('docs').upsert(rows.slice(i, i + 200))); for (const c of new Set(rows.map(r => r.col))) await load(c); };
+window.freshCol = async c => { await load(c); return cache[c]; };
+
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 addEventListener('DOMContentLoaded', async () => {
   const s = await session, main = document.querySelector('main');
@@ -46,24 +53,23 @@ addEventListener('DOMContentLoaded', async () => {
   if (!s) {
     const mail = el('input', { type: 'email', id: 'l-mail', autocomplete: 'username', required: true }), pw = el('input', { type: 'password', id: 'l-pw', autocomplete: 'current-password', required: true });
     const f = el('form', { id: 'login' }, el('label', {}, '이메일', mail), el('label', {}, '비밀번호', pw), el('button', { className: 'go', textContent: '로그인' }), msg);
-    f.style.maxWidth = '420px'; f.style.marginBottom = '30px';
+    const box = el('details', { id: 'loginbox' }, el('summary', { textContent: '주인 로그인' }), f); f.style.maxWidth = '420px';
     f.onsubmit = async e => { e.preventDefault(); const { error } = await sb.auth.signInWithPassword({ email: mail.value, password: pw.value }); if (error) msg.textContent = '이메일이나 비밀번호를 확인해 주세요.'; else location.reload(); };
-    main.prepend(f); document.getElementById('view').hidden = true; document.querySelector('.bar').hidden = true; return;
+    main.append(box); return;
   }
   const file = el('input', { type: 'file', accept: '.json', hidden: true, id: 'restore' });
   const btn = (t, f) => el('button', { type: 'button', className: 'x', textContent: t, onclick: f });
   file.onchange = async () => {
     try {
-      const d = JSON.parse(await file.files[0].text()), rows = ['games', 'plays', 'bgg'].flatMap(c => Object.entries(d[c] || {}).map(([id, data]) => ({ col: c, id, data })));
+      const d = JSON.parse(await file.files[0].text()), rows = COLS.flatMap(c => Object.entries(d[c] || {}).map(([id, data]) => ({ col: c, id, data })));
       if (!rows.length) throw 0;
-      for (let i = 0; i < rows.length; i += 200) ok(await sb.from('docs').upsert(rows.slice(i, i + 200)));
-      for (const c of ['games', 'plays', 'bgg']) await load(c);
+      await bulkPut(rows);
       msg.textContent = rows.length + '개를 가져왔어요.';
     } catch { msg.textContent = '백업 파일을 가져오지 못했어요.'; }
     file.value = '';
   };
   main.append(el('div', { className: 'act' }, btn('백업 저장', () => {
-    if (!['games', 'plays', 'bgg'].every(c => cache[c])) { msg.textContent = '기록을 다 불러온 뒤에 눌러 주세요.'; return; }
+    if (!COLS.every(c => cache[c])) { msg.textContent = '기록을 다 불러온 뒤에 눌러 주세요.'; return; }
     const u = URL.createObjectURL(new Blob([JSON.stringify(cache)], { type: 'application/json' })); el('a', { href: u, download: 'playnote-backup.json' }).click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
   }), btn('백업 가져오기', () => file.click()), btn('로그아웃', async () => { await sb.auth.signOut(); location.reload(); }), file), msg);
 
