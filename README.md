@@ -28,3 +28,11 @@
 - 방문자: 보유·입고 예정 게임의 이름, 표지, 인원, 시간, 난이도, 장르, 카드 규격, 공개 한마디
 - 주인만: 플레이 기록, 위시, 내 평점, 순위, 슬리브, 방출, 구매 장부, 비공개 메모
 - 올린 사진은 사진 주소를 아는 사람이면 볼 수 있어요.
+
+## Claude에게 게임 추가 맡기기
+
+1. SQL Editor에서 `supabase/claude.sql`을 실행하면 전용 키가 한 번 나와요.
+2. 그 키는 채팅이나 저장소에 적지 말고, Claude가 띄우는 보안 입력창에 헤더 `X-Claude-Key`로 저장해요.
+3. Claude는 `POST {프로젝트 주소}/rest/v1/rpc/claude_add`에 `{"games": [...], "ledger": [...]}`를 보내 추가해요. `apikey`는 `config.js`의 공개용 키를 써요.
+
+이 키로는 게임 정보 추가·채우기와 구매 기록 추가만 돼요. 그만 맡기려면 SQL Editor에서 `delete from public.claude_key;`를 실행해요.
