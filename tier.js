@@ -7,20 +7,20 @@ const owner = () => !document.body.classList.contains('ro');
 const list = t => app.games.filter(g => g.tier === t).sort((a, b) => (a.tpos || 0) - (b.tpos || 0));
 // BGG TOP 100에서 불만 켠 게임은 아직 등록 전이라, 티어에 넣을 때 함께 등록해요
 const extra = () => app.bgg.filter(b => app.isLit(b) && !app.bg(b)).map(b => ({ id: 'bgg-' + b.id, name: b.name, bgg: b.id, done: true, fresh: true }));
+const tried = g => +(!!g.fresh || app.played(g)); // 해본 게임을 앞에
 const pool = () => [...app.games.filter(g => !KEYS.includes(g.tier) && !g.exp && !g.out && (g.owned || app.played(g))), ...extra()]
-  .sort((a, b) => (typeof a.top === 'number' ? a.top : 1e9) - (typeof b.top === 'number' ? b.top : 1e9) || String(a.name).localeCompare(String(b.name), 'ko'));
+  .sort((a, b) => (typeof a.top === 'number' ? a.top : 1e9) - (typeof b.top === 'number' ? b.top : 1e9) || tried(b) - tried(a) || String(a.name).localeCompare(String(b.name), 'ko'));
 const find = id => app.games.find(g => g.id === id) || extra().find(g => g.id === id);
 
 const tile = g => `<button class="tg" draggable="true" data-a="tpick" data-id="${app.esc(g.id)}" aria-pressed="${pick === g.id}" title="${app.esc(g.name)}">${app.cover(g.name, app.pic(g)).replace('<img ', '<img draggable="false" ')}<span>${app.esc(g.name)}</span></button>`;
 function view(q) {
   const p = pool(), shown = p.filter(g => (!q || app.key([g.name, ...(g.alias || [])].join(' ')).includes(q)) && (only === 'played' ? app.played(g) || g.fresh : only === 'owned' ? g.owned : true));
   const g = pick && find(pick), chip = (k, t) => `<button data-a="tonly" data-k="${k}" aria-pressed="${only === k}">${t}</button>`;
-  return `<p class="meta">게임을 누르고 아래에서 티어를 고르세요. PC에서는 끌어다 놓아도 돼요. 티어 안에서 순서도 바꿀 수 있어요.</p>
-<div class="act"><button data-a="timg">티어표 이미지로 저장</button></div>
-<div class="tiers">${T.map(([k, c]) => `<div class="tier" data-t="${k}"><b style="background:${c}">${k}</b><div>${list(k).map(tile).join('')}</div></div>`).join('')}</div>
-<h3 style="margin:26px 0 10px">아직 안 나눈 게임 ${p.length}개</h3><div class="flt">${chip('', '전체')}${chip('played', '해본 게임')}${chip('owned', '보유 게임')}</div>
-<div class="tier pool" data-t=""><div>${shown.map(tile).join('') || '<p>여기에 남은 게임이 없어요.</p>'}</div></div>
-${g ? `<div id="tbar" role="group" aria-label="${app.esc(g.name)} 옮기기"><b>${app.esc(g.name)}</b><div>${T.map(([k, c]) => `<button data-a="tset" data-k="${k}" style="background:${c}" aria-pressed="${g.tier === k}">${k}</button>`).join('')}</div><div>${g.tier ? '<button data-a="tmove" data-n="-1" aria-label="앞으로">◀</button><button data-a="tmove" data-n="1" aria-label="뒤로">▶</button><button data-a="tset" data-k="">빼기</button>' : ''}<button data-a="tpick" data-id="${app.esc(g.id)}">닫기</button></div></div>` : ''}`;
+  const bar = g ? `<div id="tbar" role="group" aria-label="${app.esc(g.name)} 옮기기"><b>${app.esc(g.name)}</b><div>${T.map(([k, c]) => `<button class="tdrop" data-t="${k}" data-a="tset" data-k="${k}" style="background:${c}" aria-pressed="${g.tier === k}">${k}</button>`).join('')}</div><div>${g.tier ? '<button data-a="tmove" data-n="-1" aria-label="앞으로">◀</button><button data-a="tmove" data-n="1" aria-label="뒤로">▶</button><button data-a="tset" data-k="">빼기</button>' : ''}<button data-a="tpick" data-id="${app.esc(g.id)}">닫기</button></div></div>` : `<div id="tbar" aria-hidden="true"><b>여기에 끌어다 놓아도 돼요</b><div>${T.map(([k, c]) => `<span class="tdrop" data-t="${k}" style="background:${c}">${k}</span>`).join('')}</div></div>`;
+  return `<div class="act"><button data-a="timg">티어표 이미지로 저장</button></div>
+<div class="board"><div class="tiers">${T.map(([k, c]) => `<div class="tier" data-t="${k}"><b style="background:${c}">${k}</b><div>${list(k).map(tile).join('')}</div></div>`).join('')}</div>
+<aside class="dock" aria-label="아직 안 나눈 게임">${bar}<p class="meta">해봤거나 가진 게임이에요. 티어로 끌어다 놓거나, 눌러서 티어를 고르세요.</p><div class="flt">${chip('', '전체 ' + p.length)}${chip('played', '해본 게임')}${chip('owned', '보유 게임')}</div>
+<div class="tier pool" data-t=""><div>${shown.map(tile).join('') || '<p>여기에 남은 게임이 없어요.</p>'}</div></div></aside></div>`;
 }
 // 화면을 먼저 바꾸고 저장은 차례대로 해요. 저장에 실패하면 원래 자리로 돌려놔요.
 function save(g, tier, tpos) {
@@ -48,10 +48,10 @@ function place(id, tier, before) {
 let drag = null;
 document.addEventListener('dragstart', e => { const t = e.target.closest?.('.tg'); if (!t || !owner()) return; drag = t.dataset.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); });
 document.addEventListener('dragend', () => { drag = null; mark(); });
-const mark = t => { document.querySelectorAll('.tier.over').forEach(x => x !== t && x.classList.remove('over')); t?.classList.add('over'); };
-document.addEventListener('dragover', e => { const t = drag && e.target.closest?.('.tier'); if (drag) mark(t); if (t) e.preventDefault(); });
+const mark = t => { document.querySelectorAll('.over').forEach(x => x !== t && x.classList.remove('over')); t?.classList.add('over'); };
+document.addEventListener('dragover', e => { const t = drag && e.target.closest?.('.tier,.tdrop'); if (drag) mark(t); if (t) e.preventDefault(); });
 document.addEventListener('drop', e => {
-  const t = drag && e.target.closest?.('.tier'); if (!t) return; e.preventDefault();
+  const t = drag && e.target.closest?.('.tier,.tdrop'); if (!t) return; e.preventDefault();
   const id = drag, on = e.target.closest('.tg'); drag = null; let before = null;
   if (on) { const r = on.getBoundingClientRect(); before = e.clientX < r.left + r.width / 2 ? on.dataset.id : on.nextElementSibling?.dataset.id || null; }
   pick = null; place(id, t.dataset.t, before);
@@ -60,7 +60,7 @@ document.addEventListener('drop', e => {
 // ---- 이미지 만들기 ----
 const raw = s => String(s || '').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n));
 const get = u => new Promise(done => { if (!u) return done(null); const m = new Image(); m.crossOrigin = 'anonymous'; setTimeout(() => done(null), 8000); m.onload = () => done(m); m.onerror = () => done(null); m.src = u; });
-async function art(g, name) { const main = raw(app.pic(g)), spare = app.bgg.find(b => g?.bgg ? b.id === g.bgg : app.key(b.name) === app.key(name))?.img; return { name, img: await get(main) || (spare && spare !== main ? await get(spare) : null), blocked: !!main }; }
+async function art(g, name) { const main = raw(app.pic(g)), spare = app.bgg.find(b => g?.bgg ? b.id === g.bgg : app.key(b.name) === app.key(name))?.img; return { id: g?.id, main: app.pic(g), name, img: await get(main) || (spare && spare !== main ? await get(spare) : null), blocked: !!main }; }
 function wrap(x, text, w, max) {
   const out = ['']; for (const ch of String(text)) { if (x.measureText(out.at(-1) + ch).width <= w) out[out.length - 1] += ch; else if (out.length < max) out.push(ch.trim()); else { out[out.length - 1] = out.at(-1).slice(0, -1) + '…'; break; } }
   return out;
@@ -110,6 +110,14 @@ async function recapImage(unit, y, m, names) {
   });
   return [c, as];
 }
+// 막힌 표지를 붙여넣으면 내 사진 보관함에 올리고 다시 그려요
+let fix = null, now = '';
+async function fill(f) {
+  const a = fix; if (!a || !f) return; fix = null; let ok = false;
+  const done = await app.run(async () => { const photo = await app.photo({ files: [f] }); if (photo) { await db.doc('games/' + a.id).update({ photo }); ok = true; } });
+  if (done && ok) { app.toast(a.name + ' 표지를 채웠어요.'); if (dlg.open) draw(now); } else fix = a;
+}
+document.addEventListener('paste', e => { if (!dlg?.open || !fix) return; const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/')); if (f) { e.preventDefault(); fill(f); } else app.toast('이미지가 복사되지 않았어요. "이미지 복사"를 골라 주세요.'); });
 let dlg, turn = 0, url = '', unit = 'm', ry = 0, rm = 0, names = false;
 function open(kind) {
   if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'imgd'; dlg.setAttribute('aria-labelledby', 'im-t'); document.body.append(dlg); dlg.addEventListener('close', () => { turn++; }); }
@@ -117,7 +125,7 @@ function open(kind) {
   draw(kind); dlg.showModal();
 }
 async function draw(kind) {
-  const my = ++turn, recap = kind === 'recap', b = (k, t) => `<button data-a="runit" data-k="${k}" aria-pressed="${unit === k}">${t}</button>`;
+  now = kind; fix = null; document.body.append(app.$('toast')); const my = ++turn, recap = kind === 'recap', b = (k, t) => `<button data-a="runit" data-k="${k}" aria-pressed="${unit === k}">${t}</button>`;
   dlg.innerHTML = `<h2 id="im-t">${recap ? '플레이 결산' : '티어표 이미지'}</h2>${recap ? `<div class="flt" style="margin-top:14px">${b('m', '월별')}${b('y', '연간')}<button data-a="rstep" data-n="-1" aria-label="이전">‹</button><b id="im-p">${ry}년${unit === 'm' ? ` ${rm}월` : ''}</b><button data-a="rstep" data-n="1" aria-label="다음">›</button></div><label class="c"><input type="checkbox" id="im-n" ${names ? 'checked' : ''}>함께한 사람 이름 넣기</label>` : ''}<div id="im-v"><p role="status">이미지를 만드는 중…</p></div><div class="foot"><button data-a="close">닫기</button><button class="go" id="im-s" data-a="imsave" disabled>이미지 저장</button></div>`;
   if (recap) dlg.querySelector('#im-n').onchange = e => { names = e.target.checked; draw(kind); };
   const v = dlg.querySelector('#im-v');
@@ -127,7 +135,12 @@ async function draw(kind) {
     const blob = await new Promise(r => c.toBlob(r, 'image/png')); if (my !== turn) return; if (!blob) throw 0;
     URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
     const im = Object.assign(new Image(), { src: url, alt: '만든 이미지 미리보기' }); v.replaceChildren(im);
-    const no = as.filter(a => !a.img && a.blocked).map(a => a.name); if (no.length) { const p = document.createElement('p'); p.className = 'meta'; p.textContent = `표지 대신 이름으로 나온 게임: ${no.join(', ')}\n원래 사이트가 이미지 합치기를 막아서 그래요. 게임 수정 창에 표지 이미지를 복사해서 붙여넣고 저장하면 표지로 나와요.`; v.append(p); }
+    const no = as.filter(a => !a.img && a.blocked);
+    if (no.length) {
+      const a = fix = no.find(a => a.id) || null, box = document.createElement('div'); box.className = 'fix';
+      box.innerHTML = `<h3>표지 채우기 (${no.length}개 남음)</h3><p class="meta">원래 사이트가 이미지 합치기를 막아서 이름으로 나왔어요. 한 번만 채우면 다음부터는 표지로 나와요.</p>${a ? `<div><img src="${a.main}" alt="${app.esc(a.name)} 표지"><p><b>${app.esc(a.name)}</b>\n1. 왼쪽 그림을 마우스 오른쪽 버튼으로 눌러 "이미지 복사"를 골라요.\n2. 바로 Ctrl+V를 눌러요.</p></div><label>휴대폰이면 저장한 이미지를 골라 주세요<input type="file" accept="image/*" id="im-f"></label>` : ''}`;
+      v.prepend(box); const f = box.querySelector('#im-f'); if (f) f.onchange = () => fill(f.files[0]);
+    }
     dlg.querySelector('#im-s').disabled = false; dlg.dataset.file = recap ? `play-${ry}${unit === 'm' ? '-' + String(rm).padStart(2, '0') : ''}.png` : 'boardgame-tier.png';
   } catch { if (my === turn) v.innerHTML = '<p>이미지를 만들지 못했어요. 잠시 후 다시 해 주세요.</p>'; }
 }

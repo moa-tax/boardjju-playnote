@@ -174,6 +174,20 @@ function clipHelp() {
 3. 게임 페이지에서 그 북마크를 눌러요.</p><p><a id="c-link" style="display:inline-block;background:var(--sun);color:#2c1517;font-weight:700;padding:10px 18px;border-radius:12px;text-decoration:none">여름쮸에 담기</a></p><div class="foot"><button type="button" data-a="close">닫기</button></div></form>`);
   const a = app.$('c-link'); a.href = 'javascript:' + encodeURIComponent(CLIP.replace('SITE', location.href.split('#')[0])); a.onclick = e => { e.preventDefault(); app.toast('누르지 말고 북마크바로 끌어다 놓아 주세요.'); };
 }
+// 보드라이프 제목 "이름(영어 이름) 보드게임 정보"에서 이름과 영어 이름만 남겨요
+function tidy(t) {
+  t = t.replace(/\s*보드게임 정보\s*$/, '').trim(); const m = /^(.*?[^\s(])\s*\(([^가-힣]*[A-Za-z][^가-힣]*)\)$/.exec(t);
+  return m && /[가-힣]/.test(m[1]) ? [m[1].slice(0, 100), m[2].trim()] : [t.slice(0, 100), ''];
+}
+// 예전 담기 버튼으로 "보드게임 정보"까지 이름에 들어간 게임을 한 번 고쳐요
+let fixed = false;
+async function fixNames() {
+  if (fixed || !owner()) return; fixed = true;
+  for (const g of app.games.filter(g => /\s보드게임 정보\s*$/.test(g.name || ''))) {
+    const [name, en] = tidy(g.name); if (!name || app.games.some(x => x.id !== g.id && app.key(x.name) === app.key(name))) continue;
+    await db.doc('games/' + g.id).update({ name, alias: [...new Set([...(g.alias || []), ...(en ? [en] : [])])] }).catch(() => {});
+  }
+}
 function clip() {
   if (!location.hash.startsWith('#clip=') || !owner()) return;
   let d; try { d = JSON.parse(decodeURIComponent(location.hash.slice(6))); } catch { d = null; }
@@ -181,15 +195,15 @@ function clip() {
   const s = v => typeof v === 'string' ? v.trim() : '', n = v => +v > 0 && +v < 10000 ? Math.round(+v * 100) / 100 : null, i = v => n(v) && Math.round(n(v)), u = s(d.u);
   const life = /^https:\/\/(?:www\.)?boardlife\.co\.kr\/game\/(\d+)/.exec(u)?.[1], geek = +(/^https:\/\/(?:www\.)?boardgamegeek\.com\/boardgame(?:expansion)?\/(\d+)/.exec(u)?.[1] || 0) || null;
   if (!life && !geek) { app.toast('보드라이프나 긱의 게임 페이지에서 눌러 주세요.'); return; }
-  const name = s(d.t).split(/\s+[|·–-]\s+/).filter(x => !/보드라이프|boardlife|boardgamegeek|^board game$/i.test(x)).join(' - ').slice(0, 100);
-  const g = app.games.find(x => life && new RegExp('/game/' + life + '(?!\\d)').test(x.life || '') || geek && x.bgg === geek) || app.games.find(x => [x.name, ...(x.alias || [])].some(y => app.key(y) === app.key(name)));
+  const full = s(d.t).split(/\s+[|·–-]\s+/).filter(x => !/보드라이프|boardlife|boardgamegeek|^board game$/i.test(x)).join(' - ').slice(0, 150), [name, en] = tidy(full);
+  const g = app.games.find(x => life && new RegExp('/game/' + life + '(?!\\d)').test(x.life || '') || geek && x.bgg === geek) || app.games.find(x => [x.name, ...(x.alias || [])].some(y => [name, en, full].some(n => n && app.key(y) === app.key(n))));
   const got = { low: i(d.l), high: i(d.h), short: i(d.s), long: i(d.e), weight: d.w >= 1 && d.w <= 5 ? n(d.w) : null, geekRating: d.r > 0 && d.r <= 10 ? n(d.r) : null, life: life ? 'https://boardlife.co.kr/game/' + life : '', bgg: geek };
   const base = g ? { ...g, ...own(g)} : { name }; for (const k in got) if (base[k] == null || base[k] === '') base[k] = got[k];
   if (/^https:\/\//.test(s(d.i))) base.cover = s(d.i);
   app.close(); app.openGame(g?.id || null, base); app.toast(g ? '있던 게임에 담아 왔어요. 확인하고 저장해 주세요.' : '담아 왔어요. 보유나 위시를 고르고 저장해 주세요.');
 }
 window.Shelf = {
-  clip,
+  clip, fixNames,
   view,
   start(d) { db = d; db.collection('ledger').onSnapshot(s => { ledger = s.docs.map(x => ({ ...x.data(), id: x.id })); app.view(); }, () => {}); },
   fields: `<div class="w2"><label class="c"><input type="checkbox" id="g-exp" name="exp">확장판</label><label class="c"><input type="checkbox" id="g-wait" name="wait">입고 예정</label></div><div class="w2">${GENRES.map((n, i) => `<label class="c"><input type="checkbox" id="g-gn${i}" name="gn${i}">${n}</label>`).join('')}</div>` + F.map(([n, t, k, c = '']) => `<label class="${c}">${t}<input id="g-${n}" name="${n}" type="${k}" ${k === 'number' ? 'min="0" step="any"' : k === 'text' ? 'maxlength="300"' : ''}></label>`).join('') + `<label>산 방법(비공개)<select id="g-buyKind" name="buyKind"><option value="">선택 안 함</option>${KINDS.map(k => `<option>${k}</option>`).join('')}</select></label>`,
