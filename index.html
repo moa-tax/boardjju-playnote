@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>여름쮸 플레이노트</title>
+<meta name="description" content="보드게임 플레이 기록장. 달력에서 게임한 날을 보고 날짜, 함께한 사람, 점수, 승자, 사진을 기록하며 해보고 싶은 게임, 위시리스트, 나만의 TOP 100, 보드게임긱 TOP 100 중 해본 게임, 전체 게임을 관리한다. 수박색 배경에 게임판처럼 생긴 달력이 있는 화면. Board game play log, wishlist, want-to-play list, BG Stats style tracker.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#221113);--ink:light-dark(#2c1517,#fbeceb);--dim:light-dark(#74595b,#c9a9aa);--line:light-dark(#ecd9d8,#4b2c2f);--red:light-dark(#d5322e,#9c2527);--link:light-dark(#c22723,#ff9d95);--soft:light-dark(#ffeceb,#371b1e);--sun:#ffd043}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,h3,.num{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0}
+.w{max-width:1200px;margin:auto;padding-inline:max(4vw,16px)}
+header{background:var(--red);color:#fff}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(20px,4vw,56px);padding-block:clamp(22px,4vw,48px);align-items:center}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:28px}h3{font-size:20px}
+.hero dl{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px;margin:22px 0}
+dt{font-size:14px}dd{margin:0;font:32px/1.1 Jua,sans-serif}dd.t{font-size:22px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 16px;border:0;border-radius:12px;background:var(--soft);cursor:pointer}
+button.go{background:var(--sun);color:#2c1517;font-weight:700}
+button.x{background:none;color:var(--link);padding-inline:8px}
+button:disabled{opacity:.55}
+:focus-visible{outline:3px solid light-dark(#2c1517,#fff);outline-offset:2px}
+.cal{background:var(--bg);color:var(--ink);border-radius:22px;padding:14px;box-shadow:0 8px 0 #0003}
+.ch{display:flex;align-items:center;justify-content:space-between}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
+.days span{font-size:13px;color:var(--dim)}
+.days button{padding:0;height:clamp(44px,5.4vw,60px);border-radius:10px;position:relative;font-size:14px;line-height:1}
+.days button:nth-child(even){background:light-dark(#ffdcd9,#48262a)}
+.days button.on{background:var(--sun);color:#2c1517;font-weight:700}
+.days button.now{box-shadow:inset 0 0 0 2px var(--link)}
+.days button.on b{position:absolute;right:4px;top:4px;font-size:13px}
+.days svg{display:block;width:22px;height:22px;margin:2px auto 0;fill:#d5322e}
+nav{border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+nav .w{display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;padding:14px 12px;color:var(--dim);text-decoration:none;border-bottom:4px solid transparent}
+nav a[aria-current]{color:var(--ink);font-weight:700;border-color:var(--red)}
+main{padding-block:26px 90px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}.bar h2{flex:1 1 200px}
+input,select,textarea{width:100%;min-height:44px;font-size:16px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.bar input{width:210px}.bar select{width:auto}
+.two{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:40px}
+.play{display:grid;grid-template-columns:84px minmax(0,1fr);gap:16px;padding:16px 0;border-top:1px solid var(--line)}
+.cov{aspect-ratio:1;border-radius:12px;overflow:hidden;display:grid;place-items:center;text-align:center;font:15px/1.15 Jua,sans-serif;padding:6px;color:#2c1517}
+.cov img{width:calc(100% + 12px);height:calc(100% + 12px);margin:-6px;object-fit:cover;max-width:none}
+.meta{color:var(--dim);font-size:14px}.ppl{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.ppl span{background:var(--soft);border-radius:8px;padding:2px 9px;font-size:14px}.ppl .win{background:var(--sun);color:#2c1517;font-weight:700}
+p{margin:4px 0;white-space:pre-line}
+.act{display:flex;flex-wrap:wrap}.act button{font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:24px 18px}
+.grid .cov{font-size:23px;margin-bottom:8px;padding:12px}.grid .cov img{width:calc(100% + 24px);height:calc(100% + 24px);margin:-12px}
+.bgg{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:12px;margin-top:16px}.bgg button{padding:0;background:none;text-align:left;font-size:13px;line-height:1.3;display:flex;flex-direction:column;justify-content:start;gap:5px}.bgg .cov{width:100%}.bgg [aria-pressed=false] .cov{filter:grayscale(1);opacity:.38}.bgg [aria-pressed=true] .cov{box-shadow:0 0 0 4px var(--sun)}
+.rank{display:grid;grid-template-columns:52px 60px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.rank .num{font-size:30px;text-align:center}.rank:nth-child(-n+3) .num{color:var(--link);font-size:40px}
+.rank .cov{font-size:13px;padding:4px}
+.rank input{width:66px;text-align:center}.rank .act{align-items:center;flex-wrap:nowrap}
+.bars div{display:grid;grid-template-columns:7em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;margin:8px 0}
+.bars i{height:14px;border-radius:7px;background:var(--red);min-width:4px}
+aside h3{margin:0 0 10px}aside section+section{margin-top:30px}
+.empty{background:var(--soft);border-radius:18px;padding:36px 20px;text-align:center}.empty button{margin-top:12px}
+dialog{border:0;border-radius:20px;width:min(620px,calc(100vw - 20px));max-height:92dvh;padding:22px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#2c1517b0}
+form{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}form>*{grid-column:1/-1}form>.h{grid-column:auto}
+label{font-size:14px;font-weight:500}label.c{display:inline-flex;gap:8px;align-items:center;min-height:44px;margin-right:16px;font-size:16px}
+label.c input{width:20px;min-height:20px;height:20px;accent-color:#d5322e}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 84px auto 44px;gap:8px;align-items:center;margin-top:6px}.row label.c{margin:0}.row button{padding:0}
+.pv{display:block;height:110px;border-radius:10px;margin-top:8px}form a{color:var(--link)}#newg{background:var(--soft);border-radius:12px;padding:12px}#newg p{margin-top:0}
+.found{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.found button{font-size:13px;padding:8px}.found img{display:block;width:100%;height:90px;object-fit:contain}
+.foot{display:flex;gap:10px;justify-content:flex-end}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 18px;border-radius:14px;display:flex;gap:8px;align-items:center;z-index:9;width:max-content;max-width:calc(100vw - 24px)}
+#toast button{background:none;text-decoration:underline;color:inherit}
+[hidden]{display:none!important}.ro .ed{display:none!important}
+#note{background:var(--sun);color:#2c1517;padding:10px 0}
+@media(max-width:820px){.hero,.two{grid-template-columns:minmax(0,1fr)}.hero dl{margin:16px 0}}
+@media(max-width:560px){.grid{grid-template-columns:1fr 1fr;gap:20px 14px}.play{grid-template-columns:64px minmax(0,1fr)}.play .cov{font-size:13px}.rank{grid-template-columns:40px 50px minmax(0,1fr)}.rank .act{grid-column:2/-1}.bar input{width:100%}form>.h{grid-column:auto}}
+</style></head><body class="ro">
+<div id="note" hidden><div class="w"></div></div>
+<header><div class="w hero"><div><h1>여름쮸<br>플레이노트</h1>
+<dl id="stats"></dl><button class="go ed" data-a="newplay">플레이 기록하기</button></div>
+<div class="cal"><div class="ch"><button data-a="mon" data-n="-1" aria-label="이전 달">‹</button><h3 id="mname"></h3><button data-a="mon" data-n="1" aria-label="다음 달">›</button></div><div class="days" id="days"></div></div></div></header>
+<nav><div class="w" id="tabs"></div></nav>
+<main class="w"><div class="bar"><h2 id="title"></h2><input id="q" type="search" placeholder="게임, 사람, 메모 검색" aria-label="검색"><select id="sort" aria-label="정렬"></select><button class="ed" id="bulkb" data-a="bulk">여러 개 넣기</button><button class="go ed" id="addb" data-a="add"></button></div><div id="view"><p>불러오는 중…</p></div><p style="margin-top:50px"><a style="color:var(--link)" href="https://board-jju.chuyeowon.chatgpt.site/" target="_blank" rel="noopener">여름쮸 보드게임 책장 보기</a></p></main>
+<datalist id="gl"></datalist><datalist id="pl"></datalist>
+
+<dialog id="playd" aria-labelledby="pt"><h2 id="pt"></h2><form id="playf">
+<label>게임 이름<input id="p-name" name="name" list="gl" required maxlength="100" autocomplete="off"></label>
+<div id="newg" hidden><p id="newt"></p><label class="ph">게임 표지<input id="p-cover" type="file" accept="image/*"></label><span class="meta">이미지 찾기: <a target="_blank" rel="noopener" href="https://boardlife.co.kr/">보드라이프</a> · <a target="_blank" rel="noopener" class="bggq" href="https://boardgamegeek.com/">보드게임긱에서 검색</a><br>PC에서는 이미지를 복사한 뒤 이 창에 붙여넣어도 돼요. 휴대폰은 이미지를 저장한 뒤 골라 주세요.</span></div>
+<label class="h">날짜<input id="p-date" name="date" type="date" required></label>
+<label class="h">플레이 시간(분)<input id="p-min" name="minutes" type="number" min="0" max="9999" inputmode="numeric"></label>
+<label class="h">장소<input id="p-place" name="place" maxlength="60"></label>
+<label class="h">이 게임 내 평점(10점)<input id="p-rate" name="rating" type="number" min="0" max="10" step="0.1" inputmode="decimal"></label>
+<div><label>함께한 사람, 점수, 승자</label><div id="ppl"></div><button type="button" class="x" data-a="addp">사람 추가</button></div>
+<label>후기, 메모<textarea id="p-memo" name="memo" rows="4" maxlength="3000"></textarea></label>
+<label class="ph">플레이 사진<input id="p-photo" type="file" accept="image/*"></label>
+<div class="foot"><button type="button" data-a="close">취소</button><button class="go">저장</button></div></form></dialog>
+
+<dialog id="gamed" aria-labelledby="gt"><h2 id="gt"></h2><form id="gamef">
+<label>게임 이름<input id="g-name" name="name" list="gl" required maxlength="100" autocomplete="off"></label>
+<div><label class="c"><input type="checkbox" id="g-want" name="want">해보고 싶어요</label><label class="c"><input type="checkbox" id="g-wish" name="wish">사고 싶어요</label><label class="c"><input type="checkbox" id="g-own" name="owned">보유 중</label><label class="c"><input type="checkbox" id="g-done" name="done">예전에 해봤어요</label><label class="c"><input type="checkbox" id="g-top" name="top">나의 TOP 100</label></div>
+<label class="h">인원<input id="g-pl" name="players" placeholder="2~4명" maxlength="30"></label>
+<label class="h">시간<input id="g-min" name="time" placeholder="60분" maxlength="30"></label>
+<label class="h">내 평점(10점)<input id="g-rate" name="rating" type="number" min="0" max="10" step="0.1" inputmode="decimal"></label>
+<label class="h">가격(원)<input id="g-price" name="price" type="number" min="0" inputmode="numeric"></label>
+<label>얼마나 원해요?<select id="g-pri" name="pri"><option value="1">꼭</option><option value="2">보통</option><option value="3">언젠가</option></select></label>
+<label>링크<input id="g-link" name="link" type="url" placeholder="https://" maxlength="500"></label>
+<label>메모<textarea id="g-memo" name="memo" rows="3" maxlength="3000"></textarea></label>
+<label class="ph">표지 사진<input id="g-photo" type="file" accept="image/*"></label><div><span class="meta">이미지 찾기: <a target="_blank" rel="noopener" href="https://boardlife.co.kr/">보드라이프</a> · <a target="_blank" rel="noopener" class="bggq" href="https://boardgamegeek.com/">보드게임긱에서 검색</a><br>PC에서는 이미지를 복사한 뒤 이 창에 붙여넣어도 돼요. 휴대폰은 이미지를 저장한 뒤 골라 주세요.</span></div>
+<div class="foot"><button type="button" class="x" id="gdel" data-a="delgame">삭제</button><button type="button" data-a="close">취소</button><button class="go">저장</button></div></form></dialog>
+
+<dialog id="bulkd" aria-labelledby="bt"><h2 id="bt">여러 개 넣기</h2><form id="bulkf"><label>게임 이름을 한 줄에 하나씩 적어 주세요<textarea id="b-t" name="t" rows="9" required></textarea></label>
+<label>넣을 곳<select id="b-to" name="to"><option value="want">해보고 싶은 게임</option><option value="wish">위시리스트</option><option value="owned">보유 게임</option></select></label>
+<div class="foot"><button type="button" data-a="close">취소</button><button class="go">넣기</button></div></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="supabase.js"></script><script src="config.js"></script><script src="backend.js"></script>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const key=s=>String(s||'').toLowerCase().replace(/\s+/g,''),num=v=>v===''||v==null||isNaN(v)?null:Number(v),won=n=>Number(n).toLocaleString('ko-KR')+'원';
+const TABS={plays:['플레이 기록','플레이 기록하기'],want:['해보고 싶은 게임','게임 추가'],wish:['위시리스트','위시 추가'],top:['나의 TOP 100','순위에 추가'],bgg:['BGG TOP 100',''],games:['전체 게임','게임 추가']};
+const SORT={plays:[['new','최신순'],['old','오래된순']],want:[['at','추가한 순'],['name','이름순'],['pri','원하는 순']],wish:[['pri','원하는 순'],['price','가격 낮은 순'],['at','추가한 순'],['name','이름순']],top:[],bgg:[],games:[['name','이름순'],['unplayed','안 해본 보유작만'],['count','많이 한 순'],['rating','평점순'],['owned','보유 게임만'],['borrowed','해봤지만 안 가진 게임만']]};
+const MEEPLE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a4 4 0 0 0-3.8 5.2C5 8.300 2 10 2 12c0 1.500 2 2 5 2-1 3-3 5-3 7 0 .7.4 1 1 1h5l2-4 2 4h5c.6 0 1-.3 1-1 0-2-2-4-3-7 3 0 5-.5 5-2 0-2-3-3.700-6.200-4.800A4 4 0 0 0 12 2z"/></svg>';
+const COL=['#ffd043','#8fd6e8','#ffb3a7','#f7e3b5','#ffa94d','#b9d9f5'];
+let bgg=[],lit={},db=null,assets=null,games=[],plays=[],ready={games:0,plays:0},tab='plays',day='',mon=new Date(),cur=null,busy=false,sorts={},toastT;
+mon=new Date(mon.getFullYear(),mon.getMonth(),1);
+const game=p=>games.find(g=>g.id===p.gameId)||games.find(g=>key(g.name)===key(p.name)),pname=p=>game(p)?.name||p.name||'';
+const people=p=>Array.isArray(p.people)?p.people:[];
+const cover=(name,photo)=>{let h=0;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;return `<div class="cov" style="background:${COL[h%6]}">${photo?`<img loading="lazy" alt="" src="${photo}">`:esc(name)}</div>`};
+const pic=(g,ph)=>{const id=ph||g?.photo;return id?photoUrl(id):/^covers\/[\w-]+\.webp$/.test(g?.cover||'')?g.cover:''};
+const played=g=>!!g&&(!!g.done||plays.some(p=>game(p)===g)),bg=b=>games.find(g=>g.bgg===b.id)||games.find(g=>!g.bgg&&key(g.name)===key(b.name)),isLit=b=>!!lit[b.id]||played(bg(b));
+const tops=()=>games.filter(g=>typeof g.top==='number').sort((a,b)=>a.top-b.top);
+const count=()=>{const m={};for(const p of plays){const k=game(p)?.id||key(p.name);m[k]=(m[k]||0)+1}return m};
+function toast(t,undo){const e=$('toast');(document.querySelector('dialog[open]')||document.body).append(e);e.textContent=t;if(undo){const b=document.createElement('button');b.textContent='되돌리기';b.onclick=()=>{e.hidden=true;run(undo)};e.append(b)}e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,undo?8000:4000)}
+async function run(f){if(busy)return false;if(!db){toast('저장소에 연결되지 않아 저장할 수 없어요.');return false}busy=true;document.querySelectorAll('form .go').forEach(b=>b.disabled=true);
+ try{await f();return true}catch(e){toast(e?.code==='quota_exceeded'?'저장 공간이 가득 찼어요.':e?.code==='invalid_argument'?'저장 권한이 없거나 입력값에 문제가 있어요.':e?.code==='unsupported_type'?e.message:'저장하지 못했어요. 잠시 후 다시 눌러 주세요.');return false}
+ finally{busy=false;document.querySelectorAll('form .go').forEach(b=>b.disabled=false)}}
+const body=o=>{const{id,...r}=o;return JSON.parse(JSON.stringify(r))};
+function stats(){const mins=plays.reduce((s,p)=>s+(+p.minutes||0),0),c=count(),y=String(new Date().getFullYear());
+ $('stats').innerHTML=[['전체 플레이',plays.length+'판'],['올해',plays.filter(p=>String(p.date).startsWith(y)).length+'판'],['해본 게임',Object.keys(c).length+'개'],['함께한 시간',mins<60?mins+'분':Math.round(mins/60)+'시간']].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}
+function cal(){const y=mon.getFullYear(),m=mon.getMonth(),n=new Date(y,m+1,0).getDate(),t=iso(new Date());$('mname').textContent=`${y}년 ${m+1}월`;
+ let h=[...'일월화수목금토'].map(d=>`<span>${d}</span>`).join('')+'<span></span>'.repeat(mon.getDay());
+ for(let d=1;d<=n;d++){const s=iso(new Date(y,m,d)),k=plays.filter(p=>p.date===s).length;h+=`<button data-a="day" data-d="${s}" class="${k?'on':''} ${s===t?'now':''}" aria-label="${m+1}월 ${d}일 ${k}판">${d}${k?MEEPLE+(k>1?`<b>${k}</b>`:''):''}</button>`}
+ $('days').innerHTML=h}
+const bars=a=>{const x=Math.max(1,...a.map(r=>r[1]));return a.map(r=>`<div><span>${esc(r[0])}</span><i style="width:${r[1]/x*100}%"></i><span>${esc(r[2]||r[1]+'판')}</span></div>`).join('')};
+const empty=(t,a,b)=>`<div class="empty"><h3>${t}</h3><button class="go ed" data-a="${a}">${b}</button></div>`;
+function vPlays(q){let a=plays.filter(p=>(!day||p.date===day)&&(!q||key([pname(p),p.memo,p.place,...people(p).map(x=>x.n)].join(' ')).includes(q)));
+ a.sort((x,y)=>String(y.date).localeCompare(String(x.date))||(y.at||0)-(x.at||0));if($('sort').value==='old')a.reverse();
+ if(!plays.length)return empty('아직 기록이 없어요. 첫 판을 남겨 보세요.','newplay','첫 플레이 기록하기');
+ const c={},w={};for(const p of plays){const n=pname(p);c[n]=(c[n]||0)+1;for(const x of people(p)){const o=w[x.n]??=[0,0];o[0]++;if(x.w)o[1]++}}
+ const y=new Date().getFullYear(),ms=Array.from({length:12},(_,i)=>[i+1+'월',plays.filter(p=>String(p.date).startsWith(y+'-'+String(i+1).padStart(2,'0'))).length]).filter(r=>r[1]);
+ return `<div class="two"><div>${day?`<p>${esc(day)} 기록만 보는 중 <button class="x" data-a="allday">전체 보기</button> <button class="x ed" data-a="newplay">이 날짜에 기록하기</button></p>`:''}${a.map(p=>{const g=game(p);return `<article class="play">${cover(pname(p),pic(g,p.photo))}<div><h3>${esc(pname(p))}</h3><div class="meta">${esc([p.date,p.minutes?p.minutes+'분':'',p.place].filter(Boolean).join(' · '))}</div>${people(p).length?`<div class="ppl">${people(p).map(x=>`<span class="${x.w?'win':''}">${esc(x.n)}${x.s!=null?' '+esc(x.s)+'점':''}${x.w?' 승':''}</span>`).join('')}</div>`:''}${p.memo?`<p>${esc(p.memo)}</p>`:''}<div class="act ed"><button class="x" data-a="again" data-id="${esc(p.id)}">한 판 더</button><button class="x" data-a="editplay" data-id="${esc(p.id)}">수정</button><button class="x" data-a="delplay" data-id="${esc(p.id)}">삭제</button></div></div></article>`}).join('')||'<p>맞는 기록이 없어요.</p>'}</div>
+ <aside><section class="bars"><h3>많이 한 게임</h3>${bars(Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,7))}</section>${ms.length?`<section class="bars"><h3>${y}년 월별</h3>${bars(ms)}</section>`:''}${Object.keys(w).length?`<section class="bars"><h3>함께한 사람</h3>${bars(Object.entries(w).sort((a,b)=>b[1][0]-a[1][0]).slice(0,10).map(([n,v])=>[n,v[0],`${v[0]}판 ${v[1]}승`]))}</section>`:''}</aside></div>`}
+function vTop(q){const t=tops();if(!t.length)return empty('나만의 순위를 만들어 보세요.','add','첫 게임 넣기');const c=count();
+ return t.map((g,i)=>[g,i]).filter(([g])=>!q||key(g.name).includes(q)).map(([g,i])=>`<div class="rank"><div class="num">${i+1}</div>${cover(g.name,pic(g))}<div><h3>${esc(g.name)}</h3><div class="meta">${esc([g.rating!=null?'평점 '+g.rating:'',(c[g.id]||0)+'판'].filter(Boolean).join(' · '))}</div>${g.memo?`<p>${esc(g.memo)}</p>`:''}</div><div class="act ed"><button class="x" data-a="up" data-id="${esc(g.id)}" aria-label="위로">▲</button><button class="x" data-a="down" data-id="${esc(g.id)}" aria-label="아래로">▼</button><input type="number" min="1" max="${t.length}" value="${i+1}" data-rank="${esc(g.id)}" aria-label="${esc(g.name)} 순위"><button class="x" data-a="editgame" data-id="${esc(g.id)}">수정</button></div></div>`).join('')||'<p>맞는 게임이 없어요.</p>'}
+function vBgg(q){if(!bgg.length)return '<p>순위를 불러오는 중…</p>';const n=bgg.filter(isLit).length;
+ return `<p><b class="num" style="font-size:30px">${n} / 100</b></p><p class="meta">해본 게임의 불을 켜 보세요. 플레이를 기록한 게임은 저절로 켜져요. 순위는 2026년 12월 29일 기준이에요.</p><div class="bgg">${bgg.map((b,i)=>[b,i]).filter(([b])=>!q||key(b.name+b.en).includes(q)).map(([b,i])=>{const g=bg(b),l=isLit(b);return `<button data-a="lit" data-id="${b.id}" aria-pressed="${l}" title="${esc(b.en)}">${cover(b.name,pic(g))}<span><b>${i+1}</b> ${esc(b.name)}${g?.owned?' · 보유':''}</span></button>`}).join('')}</div>`}
+function vGames(q){const c=count(),s=$('sort').value;let a=games.filter(g=>tab==='games'||g[tab]);
+ if(!a.length)return empty({want:'해보고 싶은 게임을 모아 두세요.',wish:'사고 싶은 게임을 모아 두세요.',games:'등록한 게임이 여기에 모여요.'}[tab],'add',TABS[tab][1]);
+ const total=tab==='wish'?a.reduce((x,g)=>x+(+g.price||0),0):0;
+ a=a.filter(g=>(!q||key([g.name,g.memo,...(g.genres||[])].join(' ')).includes(q))&&(s!=='owned'||g.owned)&&(s!=='borrowed'||!g.owned&&played(g))&&(s!=='unplayed'||g.owned&&!g.exp&&!played(g)));
+ const by={at:(x,y)=>(y.at||0)-(x.at||0),pri:(x,y)=>(x.pri||2)-(y.pri||2),price:(x,y)=>(x.price??1e12)-(y.price??1e12),count:(x,y)=>(c[y.id]||0)-(c[x.id]||0),rating:(x,y)=>(y.rating??-1)-(x.rating??-1)}[s];
+ a.sort((x,y)=>(by?by(x,y):0)||String(x.name).localeCompare(String(y.name),'ko'));
+ return (total?`<p>위시 합계 <b>${won(total)}</b></p>`:'')+`<div class="grid">${a.map(g=>`<article>${cover(g.name,pic(g))}<h3>${esc(g.name)}</h3><div class="meta">${esc([g.players,g.time,g.weight!=null?'난이도 '+g.weight:'',g.price!=null&&tab==='wish'?won(g.price):'',tab==='games'?(c[g.id]||0)+'판':'',g.rating!=null?'평점 '+g.rating:''].filter(Boolean).join(' · '))}</div><div class="ppl">${tab!=='games'?`<span class="${g.pri==1?'win':''}">${{1:'꼭',3:'언젠가'}[g.pri]||'보통'}</span>`:''}${g.owned?'<span>보유 중</span>':tab==='games'&&!g.wait?'<span>안 가진 게임</span>':''}${g.wait?'<span>입고 예정</span>':''}${g.exp?'<span>확장</span>':''}${g.want&&tab!=='want'?'<span>해보고 싶어요</span>':''}${g.wish&&tab!=='wish'?'<span>위시</span>':''}</div>${g.memo?`<p>${esc(g.memo)}</p>`:''}${/^https:\/\//.test(g.link||'')?`<a style="color:var(--link)" href="${esc(g.link)}" target="_blank" rel="noopener">링크 열기</a>`:''}<div class="act ed">${tab==='wish'?`<button class="x" data-a="bought" data-id="${esc(g.id)}">샀어요</button>`:`<button class="x" data-a="playgame" data-id="${esc(g.id)}">${tab==='want'?'해봤어요':'기록하기'}</button>`}<button class="x" data-a="editgame" data-id="${esc(g.id)}">수정</button></div></article>`).join('')||'<p>맞는 게임이 없어요.</p>'}</div>`}
+function view(){if(!ready.games||!ready.plays)return;const q=key($('q').value);$('view').innerHTML=tab==='plays'?vPlays(q):tab==='top'?vTop(q):tab==='bgg'?vBgg(q):vGames(q)}
+function all(){stats();cal();nav();view();$('gl').innerHTML=[...games,...bgg.filter(b=>!bg(b))].map(g=>`<option value="${esc(g.name)}">`).join('');$('pl').innerHTML=[...new Set(plays.flatMap(p=>people(p).map(x=>x.n)))].map(n=>`<option value="${esc(n)}">`).join('')}
+function nav(){const n={plays:plays.length,want:games.filter(g=>g.want).length,wish:games.filter(g=>g.wish).length,top:tops().length,bgg:bgg.filter(isLit).length,games:games.length};$('tabs').innerHTML=Object.keys(TABS).map(k=>`<a href="#${k}" ${k===tab?'aria-current="page"':''}>${TABS[k][0]} ${n[k]}</a>`).join('')}
+function go(){const h=location.hash.slice(1);if(TABS[h])tab=h;$('title').textContent=TABS[tab][0];$('addb').textContent=TABS[tab][1];$('bulkb').hidden=['plays','top','bgg'].includes(tab);$('addb').hidden=tab==='bgg';$('sort').hidden=!SORT[tab].length;$('sort').innerHTML=SORT[tab].map(([v,t])=>`<option value="${v}">${t}</option>`).join('');if(sorts[tab])$('sort').value=sorts[tab];nav();view()}
+const row=(x={})=>{const d=document.createElement('div');d.className='row';d.innerHTML='<input list="pl" placeholder="이름" aria-label="이름" maxlength="40"><input type="number" step="any" placeholder="점수" aria-label="점수"><label class="c"><input type="checkbox">승</label><button type="button" data-a="rmp" aria-label="이 사람 빼기">✕</button>';const i=d.querySelectorAll('input');i[0].value=x.n||'';i[1].value=x.s??'';i[2].checked=!!x.w;$('ppl').append(d)};
+const rows=()=>[...$('ppl').children].map(d=>{const i=d.querySelectorAll('input');return{n:i[0].value.trim(),s:num(i[1].value),w:i[2].checked}});
+const vals=f=>Object.fromEntries([...f.elements].filter(e=>e.name).map(e=>[e.name,e.type==='checkbox'?e.checked:e.value]));
+const fill=(f,v)=>{for(const e of f.elements)if(e.name)e.type==='checkbox'?e.checked=!!v[e.name]:e.value=v[e.name]??''};
+const prev=i=>{i.parentNode.querySelector('img')?.remove();if(i.files[0]){const m=new Image();m.alt='고른 이미지';m.className='pv';m.src=URL.createObjectURL(i.files[0]);m.onload=()=>URL.revokeObjectURL(m.src);i.parentNode.append(m)}};
+function newg(){const n=$('p-name').value.trim(),g=games.find(g=>key(g.name)===key(n));$('newg').hidden=!n||!!(g&&pic(g));if($('newg').hidden&&$('p-cover').value){$('p-cover').value='';prev($('p-cover'))}$('newt').textContent=g?'이 게임은 아직 표지가 없어요.':'목록에 없는 게임이에요. 안 가진 게임으로 함께 등록할게요.'}
+const links=()=>document.querySelectorAll('.bggq').forEach(a=>{const n=a.closest('form').elements.name.value.trim();a.href=n?'https://boardgamegeek.com/geeksearch.php?action=search&objecttype=boardgame&q='+encodeURIComponent(n):'https://boardgamegeek.com/'});
+document.addEventListener('change',e=>{if(e.target.type==='file')prev(e.target)});
+document.addEventListener('input',e=>{if(e.target.name==='name'){links();if(e.target.id==='p-name')newg()}});
+document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/')),i=$('playd').open?($('newg').hidden?$('p-photo'):$('p-cover')):$('gamed').open?$('g-photo'):null;if(!f||!i)return;e.preventDefault();const d=new DataTransfer();d.items.add(f);i.files=d.files;prev(i);toast('이미지를 붙여넣었어요.')});
+const fresh=()=>{document.querySelectorAll('.pv').forEach(m=>m.remove());links();newg()};
+function openPlay(id,v,ps){cur={k:'play',id};$('playf').reset();fill($('playf'),v);$('ppl').innerHTML='';(ps?.length?ps:[{},{}]).forEach(row);$('pt').textContent=id?'플레이 수정':'플레이 기록';fresh();if(!$('playd').open)$('playd').showModal()}
+function openGame(id,v){cur={k:'game',id};$('gamef').reset();fill($('gamef'),{pri:2,...v});$('gt').textContent=id?'게임 수정':'게임 추가';$('gdel').hidden=!id;fresh();if(!$('gamed').open)$('gamed').showModal()}
+function close(){document.querySelectorAll('dialog[open]').forEach(d=>d.close())}
+async function photo(inp){const f=inp.files[0];if(!f)return null;if(!assets){toast('지금은 사진을 올릴 수 없어서 사진 없이 저장해요.');return null}
+ const u=URL.createObjectURL(f);try{const im=new Image();im.src=u;await im.decode();const s=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return(await assets.upload(await new Promise(r=>c.toBlob(r,'image/jpeg',.85)))).id}finally{URL.revokeObjectURL(u)}}
+$('playf').onsubmit=async e=>{e.preventDefault();const c=cur,v=vals(e.target),ps=rows().filter(x=>x.n);let cleared=false;
+ if(await run(async()=>{const ph=await photo($('p-photo')),cv=$('newg').hidden?null:await photo($('p-cover')),name=v.name.trim(),r=num(v.rating);let g=games.find(g=>key(g.name)===key(name)),gid=g?.id;
+  if(!g){const ref=db.collection('games').doc();gid=ref.id;await ref.set({name,rating:r,at:Date.now(),...(cv?{photo:cv}:{})})}
+  else{const up={};if(cv)up.photo=cv;if(r!==(g.rating??null))up.rating=r;if(!c.id&&g.want){up.want=false;cleared=true}if(Object.keys(up).length)await db.doc('games/'+gid).update(up)}
+  const o={gameId:gid,name,date:v.date,minutes:num(v.minutes),place:v.place.trim(),people:ps,memo:v.memo.trim()};if(ph)o.photo=ph;
+  if(c.id)await db.doc('plays/'+c.id).update(o);else await db.collection('plays').add({...o,at:Date.now()})})){close();toast(cleared?'기록했어요. 해보고 싶은 게임 목록에서는 뺐어요.':'저장했어요.')}};
+$('gamef').onsubmit=async e=>{e.preventDefault();const c=cur,v=vals(e.target),name=v.name.trim();
+ const dup=games.find(g=>g.id!==c.id&&key(g.name)===key(name));if(dup){toast('같은 이름의 게임이 이미 있어요.');return}
+ const old=games.find(g=>g.id===c.id),t=tops();if(v.top&&typeof old?.top!=='number'&&t.length>=100){toast('TOP 100이 가득 찼어요. 한 게임을 먼저 빼 주세요.');return}
+ if(v.link&&!/^https:\/\//.test(v.link)){toast('링크는 https:// 로 시작해야 해요.');return}
+ if(await run(async()=>{const ph=await photo($('g-photo')),o={name,want:v.want,wish:v.wish,owned:v.owned,done:v.done,top:v.top?(typeof old?.top==='number'?old.top:(t.at(-1)?.top||0)+1):null,players:v.players.trim(),time:v.time.trim(),rating:num(v.rating),price:num(v.price),pri:+v.pri,link:v.link.trim(),memo:v.memo.trim()};if(v.owned&&old?.wait)o.wait=false;if(ph)o.photo=ph;
+  if(c.id)await db.doc('games/'+c.id).update(o);else await db.collection('games').add({...o,at:Date.now()})})){close();toast('저장했어요.')}};
+$('g-name').onchange=e=>{if(cur?.id)return;const g=games.find(g=>key(g.name)===key(e.target.value));if(g){const f=vals($('gamef'));openGame(g.id,{...g,top:typeof g.top==='number'||f.top,want:g.want||f.want,wish:g.wish||f.wish,owned:g.owned||f.owned});toast('이미 등록된 게임이라 불러왔어요.')}};
+$('p-name').onchange=e=>{const g=games.find(g=>key(g.name)===key(e.target.value));$('p-rate').value=g?.rating??''};
+$('bulkf').onsubmit=async e=>{e.preventDefault();const v=vals(e.target),seen=new Set(),ns=v.t.split('\n').map(s=>s.trim().slice(0,100)).filter(s=>s&&!seen.has(key(s))&&seen.add(key(s)));
+ if(await run(async()=>{let t=Date.now();for(const[i,n]of ns.entries()){toast(`${i+1} / ${ns.length} 넣는 중`);const g=games.find(g=>key(g.name)===key(n));if(g)await db.doc('games/'+g.id).update({[v.to]:true});else await db.collection('games').add({name:n,[v.to]:true,pri:2,at:t--})}})){close();e.target.reset();toast(ns.length+'개를 넣었어요.')}};
+function move(id,to){const t=tops(),g=t.find(g=>g.id===id),r=t.filter(g=>g.id!==id);to=Math.max(1,Math.min(t.length,Math.round(to)||1));if(!g||t[to-1]===g){view();return}
+ const a=r[to-2]?.top,b=r[to-1]?.top,n=a==null?b-1:b==null?a+1:(a+b)/2;run(async()=>{if(a!=null&&b!=null&&(n<=a||n>=b)){r.splice(to-1,0,g);for(const[i,x]of r.entries())await db.doc('games/'+x.id).update({top:i+1})}else await db.doc('games/'+id).update({top:n})})}
+const del=(col,o,t)=>run(()=>db.doc(col+'/'+o.id).delete()).then(k=>k&&toast(t,()=>db.doc(col+'/'+o.id).set(body(o))));
+const newplay=(v={},ps)=>openPlay(null,{date:day||iso(new Date()),...v},ps);
+const A={lit:b=>{if(document.body.classList.contains('ro'))return;const x=bgg.find(x=>x.id===+b.dataset.id),g=bg(x);
+  if(g&&plays.some(p=>game(p)===g)){toast('플레이 기록이 있어서 켜져 있어요.');return}const on=!isLit(x);
+  run(async()=>{if(g)await db.doc('games/'+g.id).update({done:on});if(lit[x.id]&&!on)await db.doc('bgg/'+x.id).delete();else if(!g&&on)await db.doc('bgg/'+x.id).set({on:true})})},newplay:()=>newplay(),add:()=>tab==='plays'?newplay():openGame(null,{[tab==='games'?'owned':tab]:true}),bulk:()=>{$('b-to').value=tab==='games'?'owned':tab;cur={k:'bulk'};$('bulkd').showModal()},close,
+ mon:b=>{mon=new Date(mon.getFullYear(),mon.getMonth()+ +b.dataset.n,1);cal()},day:b=>{day=b.dataset.d;if(tab!=='plays')location.hash='plays';view();if(!plays.some(p=>p.date===day)&&!document.body.classList.contains('ro'))newplay();else $('title').scrollIntoView({block:'center'})},allday:()=>{day='';view()},
+ addp:()=>row(),rmp:b=>b.parentNode.remove(),
+ editplay:b=>{const p=plays.find(p=>p.id===b.dataset.id);openPlay(p.id,{...p,name:pname(p),rating:game(p)?.rating},people(p))},
+ again:b=>{const p=plays.find(p=>p.id===b.dataset.id);openPlay(null,{name:pname(p),date:iso(new Date()),place:p.place,rating:game(p)?.rating},people(p).map(x=>({n:x.n})))},
+ delplay:b=>del('plays',plays.find(p=>p.id===b.dataset.id),'기록을 지웠어요.'),
+ playgame:b=>{const g=games.find(g=>g.id===b.dataset.id);newplay({name:g.name,rating:g.rating})},editgame:b=>{const g=games.find(g=>g.id===b.dataset.id);openGame(g.id,{...g,top:typeof g.top==='number'})},
+ delgame:()=>{const g=games.find(g=>g.id===cur.id);close();if(g)del('games',g,'게임을 지웠어요. 플레이 기록은 남아 있어요.')},
+ bought:async b=>{const id=b.dataset.id;if(await run(()=>db.doc('games/'+id).update({wish:false,owned:true})))toast('보유 게임으로 옮겼어요.',()=>db.doc('games/'+id).update({wish:true,owned:false}))},
+ up:b=>move(b.dataset.id,tops().findIndex(g=>g.id===b.dataset.id)),down:b=>move(b.dataset.id,tops().findIndex(g=>g.id===b.dataset.id)+2)};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b)});
+document.addEventListener('change',e=>{if(e.target.dataset.rank)move(e.target.dataset.rank,+e.target.value)});
+$('q').oninput=view;$('sort').onchange=e=>{sorts[tab]=e.target.value;view()};addEventListener('hashchange',go);
+const say=t=>{$('note').hidden=!t;$('note').firstChild.textContent=t||''};
+async function boot(){const c=window.claude;const slow=setTimeout(()=>say('기록을 불러오는 데 시간이 걸리고 있어요.'),10000);
+ if(!c?.use){clearTimeout(slow);say('이 화면에서는 저장소를 쓸 수 없어요.');return}
+ const u=await c.use('user'),ed=u?await u.canEdit():true;if(ed!==false)document.body.classList.remove('ro');
+ c.use('assets').then(a=>{assets=a;document.querySelectorAll('.ph').forEach(e=>e.hidden=!a)});
+ db=await c.use('db');if(!db){clearTimeout(slow);say('로그인한 뒤에 기록을 보고 저장할 수 있어요.');return}
+ db.collection('bgg').onSnapshot(s=>{lit=Object.fromEntries(s.docs.map(d=>[d.id,1]));nav();if(tab==='bgg')view()},()=>{});
+ for(const k of['games','plays'])db.collection(k).onSnapshot(s=>{const a=s.docs.map(d=>({...d.data(),id:d.id}));k==='games'?games=a:plays=a;if(!s.metadata.fromCache||a.length)ready[k]=1;if(!s.metadata.fromCache)ready[k]=2;if(ready.games===2&&ready.plays===2){clearTimeout(slow);say('')}all()},()=>{clearTimeout(slow);say('기록 저장소와 연결이 끊겼어요. 페이지를 다시 열어 주세요.')})}
+const start=d=>{if(d?.tab){tab=d.tab;sorts=d.sorts||{};day=d.day||''}go();if(d?.q)$('q').value=d.q;if(d?.v){if(d.cur.k==='play')openPlay(d.cur.id,d.v,d.ps);else if(d.cur.k==='game')openGame(d.cur.id,d.v);else{cur=d.cur;fill($('bulkf'),d.v);$('bulkd').showModal()}}};
+fetch('bgg.json').then(r=>r.json()).then(a=>{bgg=a;nav();if(tab==='bgg')view()}).catch(()=>{});
+stats();cal();const hot=window.claude?.hot;
+hot?.snapshot?.(()=>{const f=document.querySelector('dialog[open] form');return{tab,sorts,day,q:$('q').value,...(f&&cur?{cur,v:vals(f),ps:rows()}:{})}});
+hot?.ready?hot.ready(start):start(hot?.data??{});boot()}
+</script></body></html>
