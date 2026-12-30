@@ -4,42 +4,56 @@ const T = [['S', '#ff8a80'], ['A', '#ffb36b'], ['B', '#ffd043'], ['C', '#b5e08a'
 const FILL = ['#ffd043', '#8fd6e8', '#ffb3a7', '#f7e3b5', '#ffa94d', '#b9d9f5'];
 let db, pick = null, only = '', pend = {}, queue = Promise.resolve();
 const owner = () => !document.body.classList.contains('ro');
+// 티어는 게임마다 하나예요. 기준(only)은 티어표와 옆 목록에서 보여 줄 게임만 골라요
+const years = () => [...new Set(app.plays.map(p => String(p.date).slice(0, 4)).filter(y => /^\d{4}$/.test(y)))].sort().reverse().slice(0, 4);
+const kinds = () => [['', '전체'], ...years().map(y => [y, y + '년 플레이']), ['played', '해본 게임'], ['owned', '보유 게임'], ['other', '안 가진 게임']];
+function fits() {
+  if (/^\d{4}$/.test(only)) { const ids = new Set(app.plays.filter(p => String(p.date).startsWith(only + '-')).map(p => app.game(p)?.id)); return g => ids.has(g.id); }
+  return { played: g => tried(g), owned: g => g.owned, other: g => !g.owned }[only] || (() => true);
+}
 const list = t => app.games.filter(g => g.tier === t).sort((a, b) => (a.tpos || 0) - (b.tpos || 0));
 // BGG TOP 100에서 불만 켠 게임은 아직 등록 전이라, 티어에 넣을 때 함께 등록해요
-const extra = () => app.bgg.filter(b => app.isLit(b) && !app.bg(b)).map(b => ({ id: 'bgg-' + b.id, name: b.name, bgg: b.id, done: true, fresh: true }));
-const tried = g => +(!!g.fresh || app.played(g)); // 해본 게임을 앞에
-const pool = () => [...app.games.filter(g => !KEYS.includes(g.tier) && !g.exp && !g.out && (g.owned || app.played(g))), ...extra()]
+const extra = () => app.bgg.filter(b => !app.bg(b)).map(b => ({ id: 'bgg-' + b.id, name: b.name, alias: [b.en], bgg: b.id, done: app.isLit(b), fresh: true }));
+const tried = g => +(g.fresh ? g.done : app.played(g)); // 해본 게임을 앞에
+const hit = (g, q) => app.key([g.name, ...(g.alias || [])].join(' ')).includes(q);
+// 검색하면 안 가졌거나 안 해본 게임까지, 등록한 게임과 BGG TOP 100 전체에서 찾아요
+const pool = q => [...app.games.filter(g => !KEYS.includes(g.tier) && (q || !g.exp && !g.out && (g.owned || app.played(g)))), ...extra().filter(g => q || g.done)]
+  .filter(q ? g => hit(g, q) : fits())
   .sort((a, b) => (typeof a.top === 'number' ? a.top : 1e9) - (typeof b.top === 'number' ? b.top : 1e9) || tried(b) - tried(a) || String(a.name).localeCompare(String(b.name), 'ko'));
 const find = id => app.games.find(g => g.id === id) || extra().find(g => g.id === id);
 
 const tile = g => `<button class="tg" draggable="true" data-a="tpick" data-id="${app.esc(g.id)}" aria-pressed="${pick === g.id}" title="${app.esc(g.name)}">${app.cover(g.name, app.pic(g)).replace('<img ', '<img draggable="false" ')}<span>${app.esc(g.name)}</span></button>`;
 function view(q) {
-  const p = pool(), shown = p.filter(g => (!q || app.key([g.name, ...(g.alias || [])].join(' ')).includes(q)) && (only === 'played' ? app.played(g) || g.fresh : only === 'owned' ? g.owned : true));
-  const g = pick && find(pick), chip = (k, t) => `<button data-a="tonly" data-k="${k}" aria-pressed="${only === k}">${t}</button>`;
+  if (only && !kinds().some(([k]) => k === only)) only = '';
+  const p = pool(q), g = pick && find(pick), ok = fits(), word = app.$('q').value.trim();
+  const on = q ? app.games.filter(g => KEYS.includes(g.tier) && hit(g, q)) : [], same = q && [...p, ...on].some(g => app.key(g.name) === q);
+  const chips = kinds().map(([k, t]) => `<button data-a="tonly" data-k="${k}" aria-pressed="${only === k}">${t}</button>`).join('');
   const bar = g ? `<div id="tbar" role="group" aria-label="${app.esc(g.name)} 옮기기"><b>${app.esc(g.name)}</b><div>${T.map(([k, c]) => `<button class="tdrop" data-t="${k}" data-a="tset" data-k="${k}" style="background:${c}" aria-pressed="${g.tier === k}">${k}</button>`).join('')}</div><div>${g.tier ? '<button data-a="tmove" data-n="-1" aria-label="앞으로">◀</button><button data-a="tmove" data-n="1" aria-label="뒤로">▶</button><button data-a="tset" data-k="">빼기</button>' : ''}<button data-a="tpick" data-id="${app.esc(g.id)}">닫기</button></div></div>` : `<div id="tbar" aria-hidden="true"><b>여기에 끌어다 놓아도 돼요</b><div>${T.map(([k, c]) => `<span class="tdrop" data-t="${k}" style="background:${c}">${k}</span>`).join('')}</div></div>`;
-  return `<div class="act"><button data-a="timg">티어표 이미지로 저장</button></div>
-<div class="board"><div class="tiers">${T.map(([k, c]) => `<div class="tier" data-t="${k}"><b style="background:${c}">${k}</b><div>${list(k).map(tile).join('')}</div></div>`).join('')}</div>
-<aside class="dock" aria-label="아직 안 나눈 게임">${bar}<p class="meta">해봤거나 가진 게임이에요. 티어로 끌어다 놓거나, 눌러서 티어를 고르세요.</p><div class="flt">${chip('', '전체 ' + p.length)}${chip('played', '해본 게임')}${chip('owned', '보유 게임')}</div>
-<div class="tier pool" data-t=""><div>${shown.map(tile).join('') || '<p>여기에 남은 게임이 없어요.</p>'}</div></div></aside></div>`;
+  return `<div class="flt" role="group" aria-label="티어표 기준">${chips}<button data-a="timg" class="x" style="margin-left:auto">티어표 이미지로 저장</button></div>
+<div class="board"><div class="tiers">${T.map(([k, c]) => `<div class="tier" data-t="${k}"><b style="background:${c}">${k}</b><div>${list(k).filter(ok).map(tile).join('')}</div></div>`).join('')}</div>
+<aside class="dock" aria-label="아직 안 나눈 게임">${bar}<p class="meta">${q ? `"${app.esc(word)}" 검색 결과예요.` : `아직 안 나눈 게임 ${p.length}개. 안 가진 게임은 위에서 검색하면 나와요.`}</p>
+${on.map(g => `<p class="meta">${app.esc(g.name)}: 이미 ${g.tier} 티어에 있어요.</p>`).slice(0, 3).join('')}${q && !same ? `<button class="x" data-a="tnew" data-n="${app.esc(word)}">"${app.esc(word)}" 새 게임으로 추가</button>` : ''}
+<div class="tier pool" data-t=""><div>${p.map(tile).join('') || `<p>${q ? '맞는 게임이 없어요.' : '여기에 남은 게임이 없어요.'}</p>`}</div></div></aside></div>`;
 }
 // 화면을 먼저 바꾸고 저장은 차례대로 해요. 저장에 실패하면 원래 자리로 돌려놔요.
 function save(g, tier, tpos) {
   const old = { tier: g.tier ?? null, tpos: g.tpos ?? null }, now = { tier, tpos }, id = g.id, fresh = g.fresh;
   pend[id] = now;
-  if (fresh) app.games.push({ id, name: g.name, bgg: g.bgg, done: true, pri: 2, ...now }); else Object.assign(g, now);
+  if (fresh) app.games.push({ id, name: g.name, bgg: g.bgg, done: !!g.done, pri: 2, ...now }); else Object.assign(g, now);
   queue = queue.then(async () => {
-    try { await (fresh ? db.doc('games/' + id).set({ name: g.name, bgg: g.bgg, done: true, pri: 2, at: Date.now(), ...now }) : db.doc('games/' + id).update(now)); if (pend[id] === now) delete pend[id]; }
+    try { await (fresh ? db.doc('games/' + id).set({ name: g.name, bgg: g.bgg, done: !!g.done, pri: 2, at: Date.now(), ...now }) : db.doc('games/' + id).update(now)); if (pend[id] === now) delete pend[id]; }
     catch {
       if (pend[id] === now) { delete pend[id]; const x = app.games.find(x => x.id === id); if (x) fresh ? app.games.splice(app.games.indexOf(x), 1) : Object.assign(x, old); }
       app.nav(); app.view(); app.toast('저장하지 못해서 원래 자리로 돌렸어요. 잠시 후 다시 해 주세요.');
     }
   });
 }
-function place(id, tier, before) {
-  const g = find(id); if (!g || !owner() || before === id) return;
+function place(id, tier, before, after) {
+  const g = find(id); if (!g || !owner() || before === id || after === id) return;
+  if (tier && only && !fits()(g)) only = ''; // 지금 기준에 안 맞는 게임을 넣으면 전체로 바꿔서 보여 줘요
   if (!tier) { if (g.tier) save(g, null, null); }
   else {
-    const l = list(tier).filter(x => x.id !== id); let i = before ? l.findIndex(x => x.id === before) : l.length; if (i < 0) i = l.length;
+    const l = list(tier).filter(x => x.id !== id); let i = before ? l.findIndex(x => x.id === before) : after ? l.findIndex(x => x.id === after) + 1 : l.length; if (i < 0) i = l.length;
     const a = l[i - 1]?.tpos, b = l[i]?.tpos, n = a == null ? (b == null ? 1 : b - 1) : b == null ? a + 1 : (a + b) / 2;
     if (a != null && b != null && (n <= a || n >= b)) { l.splice(i, 0, g); l.forEach((x, j) => save(x, tier, j + 1)); } else save(g, tier, n);
   }
@@ -52,9 +66,9 @@ const mark = t => { document.querySelectorAll('.over').forEach(x => x !== t && x
 document.addEventListener('dragover', e => { const t = drag && e.target.closest?.('.tier,.tdrop'); if (drag) mark(t); if (t) e.preventDefault(); });
 document.addEventListener('drop', e => {
   const t = drag && e.target.closest?.('.tier,.tdrop'); if (!t) return; e.preventDefault();
-  const id = drag, on = e.target.closest('.tg'); drag = null; let before = null;
-  if (on) { const r = on.getBoundingClientRect(); before = e.clientX < r.left + r.width / 2 ? on.dataset.id : on.nextElementSibling?.dataset.id || null; }
-  pick = null; place(id, t.dataset.t, before);
+  const id = drag, on = e.target.closest('.tg'); drag = null; pick = null;
+  const r = on?.getBoundingClientRect(), left = r && e.clientX < r.left + r.width / 2;
+  place(id, t.dataset.t, left ? on.dataset.id : null, on && !left ? on.dataset.id : null);
 });
 
 // ---- 이미지 만들기 ----
@@ -77,11 +91,11 @@ function text(x, s, l, t, font, color = '#2c1517', align = 'left') { x.font = fo
 function head(x, w, title, sub) { x.fillStyle = '#d5322e'; x.fillRect(0, 0, w, 170); text(x, title, 50, 92, '60px Jua', '#fff'); text(x, sub, 50, 136, '26px "Noto Sans KR"', '#fff'); }
 
 async function tierImage() {
-  const rows = await Promise.all(T.map(async ([k, c]) => [k, c, await Promise.all(list(k).map(g => art(g, g.name)))])), all = rows.flatMap(r => r[2]);
-  await fonts('여름쮸 보드게임 티어표SABCDF…0123456789' + all.map(a => a.name).join(''));
+  const ok = fits(), kind = only ? kinds().find(([k]) => k === only)[1] + ' · ' : '', rows = await Promise.all(T.map(async ([k, c]) => [k, c, await Promise.all(list(k).filter(ok).map(g => art(g, g.name)))])), all = rows.flatMap(r => r[2]);
+  await fonts('여름쮸 보드게임 티어표SABCDF…0123456789 ·' + kind + all.map(a => a.name).join(''));
   const W = 1200, L = 130, N = 7, G = 12, s = (W - L - G * (N + 1)) / N, high = n => Math.max(1, Math.ceil(n / N)) * (s + G) + G;
   const [c, x] = sheet(W, 170 + rows.reduce((h, r) => h + high(r[2].length) + 6, 0));
-  head(x, W, '여름쮸 보드게임 티어표', `${all.length}개 게임`); let y = 176;
+  head(x, W, '여름쮸 보드게임 티어표', `${kind}${all.length}개 게임`); let y = 176;
   for (const [k, color, as] of rows) {
     const h = high(as.length); x.fillStyle = '#ffeceb'; x.fillRect(0, y, W, h); x.fillStyle = color; x.fillRect(0, y, L, h); text(x, k, L / 2, y + h / 2 + 24, '68px Jua', '#2c1517', 'center');
     as.forEach((a, i) => paint(x, a, L + G + i % N * (s + G), y + G + Math.floor(i / N) * (s + G), s)); y += h + 6;
@@ -131,7 +145,7 @@ async function draw(kind) {
   const v = dlg.querySelector('#im-v');
   try {
     const [c, as] = recap ? await recapImage(unit, ry, rm, names) : await tierImage(); if (my !== turn) return;
-    if (!c || !as.length) { v.innerHTML = `<p>${recap ? '이 기간에는 플레이 기록이 없어요.' : '티어에 넣은 게임이 아직 없어요.'}</p>`; return; }
+    if (!c || !as.length) { v.innerHTML = `<p>${recap ? '이 기간에는 플레이 기록이 없어요.' : '이 기준에는 티어에 넣은 게임이 아직 없어요.'}</p>`; return; }
     const blob = await new Promise(r => c.toBlob(r, 'image/png')); if (my !== turn) return; if (!blob) throw 0;
     URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
     const im = Object.assign(new Image(), { src: url, alt: '만든 이미지 미리보기' }); v.replaceChildren(im);
@@ -152,8 +166,8 @@ window.Tier = {
   actions: {
     tpick: b => { if (!owner()) return; const id = b.dataset.id; pick = pick === id ? null : id; app.view(); document.querySelector(`.tg[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); },
     tset: b => { const id = pick, k = b.dataset.k, was = find(id)?.tier || ''; if (was === k) return; if (!was) pick = null; place(id, k); },
-    tmove: b => { const g = find(pick), l = list(g.tier), i = l.indexOf(g), n = +b.dataset.n; if (n < 0 ? i > 0 : i < l.length - 1) place(g.id, g.tier, l[n < 0 ? i - 1 : i + 2]?.id); document.querySelector(`[data-a=tmove][data-n="${n}"]`)?.focus({ preventScroll: true }); },
-    tonly: b => { only = b.dataset.k; app.view(); }, timg: () => open('tier'), recap: () => open('recap'),
+    tmove: b => { const g = find(pick), l = list(g.tier).filter(fits()), i = l.indexOf(g), n = +b.dataset.n; if (n < 0 ? i > 0 : i < l.length - 1) place(g.id, g.tier, n < 0 ? l[i - 1].id : null, n > 0 ? l[i + 1].id : null); document.querySelector(`[data-a=tmove][data-n="${n}"]`)?.focus({ preventScroll: true }); },
+    tonly: b => { only = b.dataset.k; app.view(); }, tnew: b => app.openGame(null, { name: b.dataset.n, done: true }), timg: () => open('tier'), recap: () => open('recap'),
     runit: b => { unit = b.dataset.k; draw('recap'); },
     rstep: b => { const n = +b.dataset.n; if (unit === 'y') ry += n; else { const d = new Date(ry, rm - 1 + n, 1); ry = d.getFullYear(); rm = d.getMonth() + 1; } draw('recap'); },
     imsave: () => { const a = document.createElement('a'); a.href = url; a.download = dlg.dataset.file; a.click(); },
