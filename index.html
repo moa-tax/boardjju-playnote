@@ -92,7 +92,7 @@ label.c input{width:20px;min-height:20px;height:20px;accent-color:#d5322e}
 
 <dialog id="playd" aria-labelledby="pt"><h2 id="pt"></h2><form id="playf">
 <label>게임 이름<input id="p-name" name="name" list="gl" required maxlength="100" autocomplete="off"></label>
-<div id="newg" hidden><p id="newt"></p><label class="ph">게임 표지<input id="p-cover" type="file" accept="image/*"></label><label>또는 이미지 주소<input id="p-curl" type="url" placeholder="https://" maxlength="1000"></label><span class="meta">이미지 찾기: <a target="_blank" rel="noopener" href="https://boardlife.co.kr/">보드라이프</a> · <a target="_blank" rel="noopener" class="bggq" href="https://boardgamegeek.com/">보드게임긱에서 검색</a><br>PC에서는 이미지를 복사한 뒤 이 창에 붙여넣어도 돼요. 휴대폰은 이미지를 저장한 뒤 골라 주세요.</span></div>
+<div id="newg" hidden><p id="newt"></p><label class="ph">게임 표지<input id="p-cover" type="file" accept="image/*"></label><label>또는 이미지 주소<input id="p-curl" type="url" placeholder="https://" maxlength="1000"></label><span class="meta">이미지 찾기: <a target="_blank" rel="noopener" class="lifeq" href="https://boardlife.co.kr/">보드라이프에서 찾기</a> · <a target="_blank" rel="noopener" class="bggq" href="https://boardgamegeek.com/">보드게임긱에서 찾기</a> · <button type="button" class="x" data-a="clip">담기 버튼 만들기</button><br>PC에서는 이미지를 복사한 뒤 이 창에 붙여넣어도 돼요. 휴대폰은 이미지를 저장한 뒤 골라 주세요.</span></div>
 <label class="h">날짜<input id="p-date" name="date" type="date" required></label>
 <label class="h">플레이 시간(분)<input id="p-min" name="minutes" type="number" min="0" max="9999" inputmode="numeric"></label>
 <label class="h">장소<input id="p-place" name="place" maxlength="60"></label>
@@ -114,7 +114,7 @@ label.c input{width:20px;min-height:20px;height:20px;accent-color:#d5322e}
 <label>얼마나 원해요?<select id="g-pri" name="pri"><option value="1">꼭</option><option value="2">보통</option><option value="3">언젠가</option></select></label>
 <label>링크<input id="g-link" name="link" type="url" placeholder="https://" maxlength="500"></label>
 <label>메모<textarea id="g-memo" name="memo" rows="3" maxlength="3000"></textarea></label>
-<label class="ph">표지 사진<input id="g-photo" type="file" accept="image/*"></label><div><span class="meta">이미지 찾기: <a target="_blank" rel="noopener" href="https://boardlife.co.kr/">보드라이프</a> · <a target="_blank" rel="noopener" class="bggq" href="https://boardgamegeek.com/">보드게임긱에서 검색</a><br>PC에서는 이미지를 복사한 뒤 이 창에 붙여넣어도 돼요. 휴대폰은 이미지를 저장한 뒤 골라 주세요.</span></div>
+<label class="ph">표지 사진<input id="g-photo" type="file" accept="image/*"></label><div><span class="meta">이미지 찾기: <a target="_blank" rel="noopener" class="lifeq" href="https://boardlife.co.kr/">보드라이프에서 찾기</a> · <a target="_blank" rel="noopener" class="bggq" href="https://boardgamegeek.com/">보드게임긱에서 찾기</a> · <button type="button" class="x" data-a="clip">담기 버튼 만들기</button><br>PC에서는 이미지를 복사한 뒤 이 창에 붙여넣어도 돼요. 휴대폰은 이미지를 저장한 뒤 골라 주세요.</span></div>
 <label>표지 이미지 주소<input id="g-cover" name="cover" placeholder="https://" maxlength="1000"></label>
 <details id="gmore"><summary>책장 정보 더 적기</summary><div id="gshelf"></div></details>
 <div class="foot"><button type="button" class="x" id="gdel" data-a="delgame">삭제</button><button type="button" data-a="close">취소</button><button class="go">저장</button></div></form></dialog>
@@ -184,11 +184,12 @@ const vals=f=>Object.fromEntries([...f.elements].filter(e=>e.name).map(e=>[e.nam
 const fill=(f,v)=>{for(const e of f.elements)if(e.name)e.type==='checkbox'?e.checked=!!v[e.name]:e.value=v[e.name]??''};
 const prev=i=>{i.parentNode.querySelector('img')?.remove();if(i.files[0]){const m=new Image();m.alt='고른 이미지';m.className='pv';m.src=URL.createObjectURL(i.files[0]);m.onload=()=>URL.revokeObjectURL(m.src);i.parentNode.append(m)}};
 function newg(){const n=$('p-name').value.trim(),g=games.find(g=>key(g.name)===key(n));$('newg').hidden=!n||!!(g&&pic(g));if($('newg').hidden&&$('p-cover').value){$('p-cover').value='';prev($('p-cover'))}$('newt').textContent=g?'이 게임은 아직 표지가 없어요.':'목록에 없는 게임이에요. 안 가진 게임으로 함께 등록할게요.'}
-const links=()=>document.querySelectorAll('.bggq').forEach(a=>{const n=a.closest('form').elements.name.value.trim();a.href=n?'https://boardgamegeek.com/geeksearch.php?action=search&objecttype=boardgame&q='+encodeURIComponent(n):'https://boardgamegeek.com/'});
-document.addEventListener('change',e=>{if(e.target.type==='file')prev(e.target)});
-document.addEventListener('input',e=>{if(e.target.name==='name'){links();if(e.target.id==='p-name')newg()}});
+const purl=i=>{const l=i.parentNode;l.querySelector('.pu')?.remove();const u=i.value.trim();if(!/^(https:\/\/|covers\/)/.test(u))return;const d=document.createElement('span'),m=new Image();d.className='pu meta';m.className='pv';m.alt='표지 미리보기';m.onerror=()=>{m.remove();d.textContent='이 주소의 이미지는 여기서 안 보여요. 이미지를 복사해서 붙여넣어 주세요.'};m.src=u;d.append(m);l.append(d)};
+const links=()=>{document.querySelectorAll('.bggq').forEach(a=>{const n=a.closest('form').elements.name.value.trim();a.href=n?'https://boardgamegeek.com/geeksearch.php?action=search&objecttype=boardgame&q='+encodeURIComponent(n):'https://boardgamegeek.com/'});document.querySelectorAll('.lifeq').forEach(a=>{const n=a.closest('form').elements.name.value.trim();a.href=n?'https://www.google.com/search?q='+encodeURIComponent('site:boardlife.co.kr/game '+n):'https://boardlife.co.kr/'});};
+document.addEventListener('change',e=>{if(e.target.type==='file')prev(e.target);});
+document.addEventListener('input',e=>{if(['g-cover','p-curl'].includes(e.target.id))purl(e.target);if(e.target.name==='name'){links();if(e.target.id==='p-name')newg()}});
 document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/')),i=$('playd').open?($('newg').hidden?$('p-photo'):$('p-cover')):$('gamed').open?$('g-photo'):null;if(!f||!i)return;e.preventDefault();const d=new DataTransfer();d.items.add(f);i.files=d.files;prev(i);toast('이미지를 붙여넣었어요.')});
-const fresh=()=>{document.querySelectorAll('.pv').forEach(m=>m.remove());links();newg()};
+const fresh=()=>{purl($('g-cover'));purl($('p-curl'));document.querySelectorAll('.pv:not(.pu .pv)').forEach(m=>m.remove());links();newg()};
 function openPlay(id,v,ps){cur={k:'play',id};$('playf').reset();fill($('playf'),v);$('ppl').innerHTML='';(ps?.length?ps:[{},{}]).forEach(row);$('pt').textContent=id?'플레이 수정':'플레이 기록';fresh();if(!$('playd').open)$('playd').showModal()}
 function openGame(id,v){cur={k:'game',id};$('gamef').reset();$('gmore').open=false;fill($('gamef'),{pri:2,...v,...Shelf.toForm(v)});$('gt').textContent=id?'게임 수정':'게임 추가';$('gdel').hidden=!id;fresh();if(!$('gamed').open)$('gamed').showModal()}
 function close(){document.querySelectorAll('dialog[open]').forEach(d=>d.close())}
@@ -205,7 +206,7 @@ $('gamef').onsubmit=async e=>{e.preventDefault();const c=cur,v=vals(e.target),na
  const old=games.find(g=>g.id===c.id),t=tops();if(v.top&&typeof old?.top!=='number'&&t.length>=100){toast('TOP 100이 가득 찼어요. 한 게임을 먼저 빼 주세요.');return}
  if(v.link&&!/^https:\/\//.test(v.link)){toast('링크는 https:// 로 시작해야 해요.');return}
  let extra;try{extra=Shelf.fromForm(v)}catch(x){toast(x.message);return}
- if(await run(async()=>{const ph=await photo($('g-photo')),o={name,want:v.want,wish:v.wish,owned:v.owned,done:v.done,top:v.top?(typeof old?.top==='number'?old.top:(t.at(-1)?.top||0)+1):null,rating:num(v.rating),price:num(v.price),pri:+v.pri,link:v.link.trim(),memo:v.memo.trim()};Object.assign(o,extra);if(v.owned){o.wait=false;if(old?.out)o.out=null}if(ph)o.photo=ph;
+ if(await run(async()=>{const ph=await photo($('g-photo')),o={name,want:v.want,wish:v.wish,owned:v.owned,done:v.done,top:v.top?(typeof old?.top==='number'?old.top:(t.at(-1)?.top||0)+1):null,rating:num(v.rating),price:num(v.price),pri:+v.pri,link:v.link.trim(),memo:v.memo.trim()};Object.assign(o,extra);if(!ph&&old?.photo&&o.cover&&o.cover!==old.cover)o.photo=null;if(v.owned){o.wait=false;if(old?.out)o.out=null}if(ph)o.photo=ph;
   if(c.id)await db.doc('games/'+c.id).update(o);else await db.collection('games').add({...o,at:Date.now()})})){close();toast('저장했어요.')}};
 $('g-name').onchange=e=>{if(cur?.id)return;const g=games.find(g=>key(g.name)===key(e.target.value));if(g){const f=vals($('gamef'));openGame(g.id,{...g,top:typeof g.top==='number'||f.top,want:g.want||f.want,wish:g.wish||f.wish,owned:g.owned||f.owned});toast('이미 등록된 게임이라 불러왔어요.')}};
 $('p-name').onchange=e=>{const g=games.find(g=>key(g.name)===key(e.target.value));$('p-rate').value=g?.rating??''};
@@ -240,7 +241,7 @@ async function boot(){const c=window.claude;const slow=setTimeout(()=>say('기�
   $('view').innerHTML='';document.querySelector('.bar').hidden=true;say('로그인한 뒤에 기록을 보고 저장할 수 있어요.');const l=$('loginbox');if(l)l.open=true;return}
  Shelf.start(db);
  db.collection('bgg').onSnapshot(s=>{lit=Object.fromEntries(s.docs.map(d=>[d.id,1]));nav();if(tab==='bgg')view()},()=>{});
- for(const k of['games','plays'])db.collection(k).onSnapshot(s=>{const a=s.docs.map(d=>({...d.data(),id:d.id}));k==='games'?games=a:plays=a;if(!s.metadata.fromCache||a.length)ready[k]=1;if(!s.metadata.fromCache)ready[k]=2;if(ready.games===2&&ready.plays===2){clearTimeout(slow);say('')}all()},()=>{clearTimeout(slow);say('기록 저장소와 연결이 끊겼어요. 페이지를 다시 열어 주세요.')})}
+ for(const k of['games','plays'])db.collection(k).onSnapshot(s=>{const a=s.docs.map(d=>({...d.data(),id:d.id}));k==='games'?games=a:plays=a;if(!s.metadata.fromCache||a.length)ready[k]=1;if(!s.metadata.fromCache)ready[k]=2;if(ready.games===2&&ready.plays===2){clearTimeout(slow);say('')}all();if(ready.games===2&&ready.plays===2)Shelf.clip()},()=>{clearTimeout(slow);say('기록 저장소와 연결이 끊겼어요. 페이지를 다시 열어 주세요.')})}
 const start=d=>{if(d?.tab){tab=d.tab;sorts=d.sorts||{};day=d.day||''}go();if(d?.q)$('q').value=d.q;if(d?.v){if(d.cur.k==='play')openPlay(d.cur.id,d.v,d.ps);else if(d.cur.k==='game')openGame(d.cur.id,d.v);else{cur=d.cur;fill($('bulkf'),d.v);$('bulkd').showModal()}}};
 fetch('bgg.json').then(r=>r.json()).then(a=>{bgg=a;nav();if(tab==='bgg')view()}).catch(()=>{});
 stats();cal();const hot=window.claude?.hot;

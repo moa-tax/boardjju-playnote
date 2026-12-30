@@ -63,7 +63,7 @@ function view(q, sort) {
   return `<div class="flt">${tabs.map(([k, t]) => `<button data-a="sf" data-k="${k}" aria-pressed="${st.f === k}">${t} ${app.games.filter(g => match(g, k)).length}</button>`).join('')}</div>
   <div class="flt"><button data-a="two" aria-pressed="${st.two}">2인 전용</button><select id="s-people" data-s="people" aria-label="인원">${opt('', '인원 전체', st.people)}${Array.from({ length: 12 }, (_, i) => opt(i + 1, i + 1 + '인', st.people)).join('')}</select><select id="s-time" data-s="time" aria-label="시간">${opt('', '시간 전체', st.time)}${[15, 30, 60, 90, 120].map(n => opt(n, n + '분 이내', st.time)).join('')}</select><select id="s-level" data-s="level" aria-label="난이도">${opt('', '난이도 전체', st.level)}${opt(1, '쉬움 (2 미만)', st.level)}${opt(2, '보통 (2~3)', st.level)}${opt(3, '어려움 (3 이상)', st.level)}${opt(0, '난이도 미확인', st.level)}</select><button data-a="pick" ${shown.length ? '' : 'disabled'}>랜덤 추천</button><button class="x" data-a="sreset">초기화</button></div>
   <div class="flt">${GENRES.map(n => `<button data-a="genre" data-k="${n}" aria-pressed="${st.g.has(n)}">${n}</button>`).join('')}</div>
-  ${me ? sl + book() + `<p><button class="x" data-a="move">예전 책장 옮기기</button></p>` : ''}
+  ${me ? sl + book() + `<p><button class="x" data-a="clip">담기 버튼 만들기</button> <button class="x" data-a="move">예전 책장 옮기기</button></p>` : ''}
   <p class="meta">${shown.length}개${st.f === 'out' ? ' · 판매 금액 합계 ' + app.won(shown.reduce((n, g) => n + (+g.out.amount || 0), 0)) : ''}</p>
   <div class="grid">${shown.map(g => { const x = facts(g); return `<article><button class="open" data-a="detail" data-id="${app.esc(g.id)}">${app.cover(g.name, app.pic(g))}<h3>${app.esc(g.name)}</h3></button><div class="meta">${app.esc([span(x.low, x.high, '명'), span(x.short, x.long, '분'), x.weight ? '난이도 ' + (+x.weight).toFixed(2) : ''].filter(Boolean).join(' · '))}</div><div class="ppl">${(x.genres || []).map(n => `<span>${app.esc(n)}</span>`).join('')}${g.wait ? `<span class="win">입고 예정 ${app.esc(g.eta || '')}</span>` : ''}</div>${g.out ? `<p class="meta">${app.esc([g.out.kind, app.won(g.out.amount || 0), g.out.date || '날짜 미상', g.out.note].filter(Boolean).join(' · '))}</p>` : ''}</article>`; }).join('') || '<p>맞는 게임이 없어요.</p>'}</div>`;
 }
@@ -165,7 +165,31 @@ function move() {
 }
 
 const F = [['parent', '관련 본판 (확장일 때)', 'text', 'w2'], ['eta', '입고 예정일', 'date'], ['weight', '난이도(1~5)', 'number'], ['geekRating', '긱 평점', 'number'], ['bgg', '긱 번호나 주소', 'text'], ['life', '보드라이프 번호나 주소', 'text', 'w2'], ['buyPrice', '산 가격(원, 비공개)', 'number'], ['buyDate', '산 날짜(비공개)', 'date'], ['buyStatus', '펀딩 상태나 메모(비공개)', 'text', 'w2']];
+// 보드라이프나 긱의 게임 페이지에서 누르면, 보고 있는 게임의 이름·표지·정보를 이 사이트로 가져오는 북마크
+const CLIP = `(()=>{const m=p=>document.querySelector('meta[property="'+p+'"]')?.content||'',b=document.body.innerText,g=window.GEEK?.geekitemPreload?.item,q=r=>b.match(r)||[],d={t:g?.name||m('og:title')||document.title,i:g?.imageurl||m('og:image'),u:location.href};let x;if(g){d.l=g.minplayers;d.h=g.maxplayers;d.s=g.minplaytime;d.e=g.maxplaytime;d.w=g.polls?.boardgameweight?.averageweight;d.r=g.stats?.average}else{x=q(/(\\d+)\\s*(?:[-~]\\s*(\\d+)\\s*)?(?:명|인)/);d.l=x[1];d.h=x[2]||x[1];x=q(/(\\d+)\\s*(?:[-~]\\s*(\\d+)\\s*)?분/);d.s=x[1];d.e=x[2]||x[1];d.w=q(/난이도[^\\d]{0,12}([1-5]\\.\\d+)/)[1]}const u='SITE'+'#clip='+encodeURIComponent(JSON.stringify(d));open(u)||(location.href=u)})()`;
+function clipHelp() {
+  app.close();
+  modal('담기 버튼 만들기', `<form><p>보드라이프나 긱에서 게임 페이지를 보다가 누르면, 이름과 표지, 인원, 시간을 이 사이트로 담아 와요. 처음 한 번만 만들면 돼요. PC 크롬 기준이에요.</p><p>1. Ctrl+Shift+B를 눌러 북마크바를 켜요.
+2. 아래 노란 버튼을 북마크바로 끌어다 놓아요.
+3. 게임 페이지에서 그 북마크를 눌러요.</p><p><a id="c-link" style="display:inline-block;background:var(--sun);color:#2c1517;font-weight:700;padding:10px 18px;border-radius:12px;text-decoration:none">여름쮸에 담기</a></p><div class="foot"><button type="button" data-a="close">닫기</button></div></form>`);
+  const a = app.$('c-link'); a.href = 'javascript:' + encodeURIComponent(CLIP.replace('SITE', location.href.split('#')[0])); a.onclick = e => { e.preventDefault(); app.toast('누르지 말고 북마크바로 끌어다 놓아 주세요.'); };
+}
+function clip() {
+  if (!location.hash.startsWith('#clip=') || !owner()) return;
+  let d; try { d = JSON.parse(decodeURIComponent(location.hash.slice(6))); } catch { d = null; }
+  history.replaceState(null, '', '#shelf'); if (!d || typeof d !== 'object') return;
+  const s = v => typeof v === 'string' ? v.trim() : '', n = v => +v > 0 && +v < 10000 ? Math.round(+v * 100) / 100 : null, i = v => n(v) && Math.round(n(v)), u = s(d.u);
+  const life = /^https:\/\/(?:www\.)?boardlife\.co\.kr\/game\/(\d+)/.exec(u)?.[1], geek = +(/^https:\/\/(?:www\.)?boardgamegeek\.com\/boardgame(?:expansion)?\/(\d+)/.exec(u)?.[1] || 0) || null;
+  if (!life && !geek) { app.toast('보드라이프나 긱의 게임 페이지에서 눌러 주세요.'); return; }
+  const name = s(d.t).split(/\s+[|·–-]\s+/).filter(x => !/보드라이프|boardlife|boardgamegeek|^board game$/i.test(x)).join(' - ').slice(0, 100);
+  const g = app.games.find(x => life && new RegExp('/game/' + life + '(?!\\d)').test(x.life || '') || geek && x.bgg === geek) || app.games.find(x => [x.name, ...(x.alias || [])].some(y => app.key(y) === app.key(name)));
+  const got = { low: i(d.l), high: i(d.h), short: i(d.s), long: i(d.e), weight: d.w >= 1 && d.w <= 5 ? n(d.w) : null, geekRating: d.r > 0 && d.r <= 10 ? n(d.r) : null, life: life ? 'https://boardlife.co.kr/game/' + life : '', bgg: geek };
+  const base = g ? { ...g, ...own(g), top: typeof g.top === 'number' } : { name }; for (const k in got) if (base[k] == null || base[k] === '') base[k] = got[k];
+  if (/^https:\/\//.test(s(d.i))) base.cover = s(d.i);
+  app.close(); app.openGame(g?.id || null, base); app.toast(g ? '있던 게임에 담아 왔어요. 확인하고 저장해 주세요.' : '담아 왔어요. 보유나 위시를 고르고 저장해 주세요.');
+}
 window.Shelf = {
+  clip,
   view,
   start(d) { db = d; db.collection('ledger').onSnapshot(s => { ledger = s.docs.map(x => ({ ...x.data(), id: x.id })); app.view(); }, () => {}); },
   fields: `<div class="w2"><label class="c"><input type="checkbox" id="g-exp" name="exp">확장판</label><label class="c"><input type="checkbox" id="g-wait" name="wait">입고 예정</label></div><div class="w2">${GENRES.map((n, i) => `<label class="c"><input type="checkbox" id="g-gn${i}" name="gn${i}">${n}</label>`).join('')}</div>` + F.map(([n, t, k, c = '']) => `<label class="${c}">${t}<input id="g-${n}" name="${n}" type="${k}" ${k === 'number' ? 'min="0" step="any"' : k === 'text' ? 'maxlength="300"' : ''}></label>`).join('') + `<label>산 방법(비공개)<select id="g-buyKind" name="buyKind"><option value="">선택 안 함</option>${KINDS.map(k => `<option>${k}</option>`).join('')}</select></label>`,
@@ -183,7 +207,7 @@ window.Shelf = {
   actions: {
     sf: b => { st.f = b.dataset.k; st.bucket = ''; app.view(); }, two: () => { st.two = !st.two; st.people = ''; app.view(); }, genre: b => { const k = b.dataset.k; st.g.has(k) ? st.g.delete(k) : st.g.add(k); app.view(); },
     sreset: () => { Object.assign(st, { two: false, people: '', time: '', level: '', sf: '', bucket: '' }); st.g.clear(); app.$('q').value = ''; app.view(); },
-    pick: () => detail(shown[Math.floor(Math.random() * shown.length)], true), detail: b => detail(find(b)), release: b => release(find(b)), record: b => record(ledger.find(r => r.id === b.dataset.id)), move,
+    pick: () => detail(shown[Math.floor(Math.random() * shown.length)], true), detail: b => detail(find(b)), clip: clipHelp, release: b => release(find(b)), record: b => record(ledger.find(r => r.id === b.dataset.id)), move,
     restore: async b => { const g = find(b), out = g.out; if (await upd(g.id, { out: null, owned: true })) { app.close(); app.toast('보유 게임으로 되돌렸어요.', () => db.doc('games/' + g.id).update({ out, owned: false })); } },
     shplay: b => { const g = find(b); app.close(); app.newplay({ name: g.name, rating: g.rating }); }, shedit: b => { const g = find(b); app.close(); app.openGame(g.id, { ...g, top: typeof g.top === 'number' }); },
   },

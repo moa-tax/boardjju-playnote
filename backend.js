@@ -76,7 +76,7 @@ addEventListener('DOMContentLoaded', async () => {
   // 표지 찾기
   const call = async (body) => {
     const t = (await sb.auth.getSession()).data.session?.access_token;
-    const r = await fetch(C.url + '/functions/v1/cover', { method: 'POST', headers: { apikey: C.key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const r = await fetch(C.url + '/functions/v1/cover', { method: 'POST', headers: { apikey: C.key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw Error('긱 자동 검색은 아직 켜지 않았어요. 지금은 담기 버튼이나 이미지 붙여넣기를 써 주세요.'); });
     if (!r.ok) throw Error((await r.json().catch(() => ({}))).error || '표지 검색을 아직 쓸 수 없어요.');
     return r;
   };
