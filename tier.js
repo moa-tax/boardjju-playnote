@@ -1,0 +1,149 @@
+// 티어표와 이미지로 저장하기(티어표, 플레이 결산). index.html의 window.app을 써요.
+{
+const T = [['S', '#ff8a80'], ['A', '#ffb36b'], ['B', '#ffd043'], ['C', '#b5e08a'], ['D', '#8fd6e8'], ['F', '#c9b8f0']], KEYS = T.map(t => t[0]);
+const FILL = ['#ffd043', '#8fd6e8', '#ffb3a7', '#f7e3b5', '#ffa94d', '#b9d9f5'];
+let db, pick = null, only = '', pend = {}, queue = Promise.resolve();
+const owner = () => !document.body.classList.contains('ro');
+const list = t => app.games.filter(g => g.tier === t).sort((a, b) => (a.tpos || 0) - (b.tpos || 0));
+// BGG TOP 100에서 불만 켠 게임은 아직 등록 전이라, 티어에 넣을 때 함께 등록해요
+const extra = () => app.bgg.filter(b => app.isLit(b) && !app.bg(b)).map(b => ({ id: 'bgg-' + b.id, name: b.name, bgg: b.id, done: true, fresh: true }));
+const pool = () => [...app.games.filter(g => !KEYS.includes(g.tier) && !g.exp && !g.out && (g.owned || app.played(g))), ...extra()]
+  .sort((a, b) => (typeof a.top === 'number' ? a.top : 1e9) - (typeof b.top === 'number' ? b.top : 1e9) || String(a.name).localeCompare(String(b.name), 'ko'));
+const find = id => app.games.find(g => g.id === id) || extra().find(g => g.id === id);
+
+const tile = g => `<button class="tg" draggable="true" data-a="tpick" data-id="${app.esc(g.id)}" aria-pressed="${pick === g.id}" title="${app.esc(g.name)}">${app.cover(g.name, app.pic(g)).replace('<img ', '<img draggable="false" ')}<span>${app.esc(g.name)}</span></button>`;
+function view(q) {
+  const p = pool(), shown = p.filter(g => (!q || app.key([g.name, ...(g.alias || [])].join(' ')).includes(q)) && (only === 'played' ? app.played(g) || g.fresh : only === 'owned' ? g.owned : true));
+  const g = pick && find(pick), chip = (k, t) => `<button data-a="tonly" data-k="${k}" aria-pressed="${only === k}">${t}</button>`;
+  return `<p class="meta">게임을 누르고 아래에서 티어를 고르세요. PC에서는 끌어다 놓아도 돼요. 티어 안에서 순서도 바꿀 수 있어요.</p>
+<div class="act"><button data-a="timg">티어표 이미지로 저장</button></div>
+<div class="tiers">${T.map(([k, c]) => `<div class="tier" data-t="${k}"><b style="background:${c}">${k}</b><div>${list(k).map(tile).join('')}</div></div>`).join('')}</div>
+<h3 style="margin:26px 0 10px">아직 안 나눈 게임 ${p.length}개</h3><div class="flt">${chip('', '전체')}${chip('played', '해본 게임')}${chip('owned', '보유 게임')}</div>
+<div class="tier pool" data-t=""><div>${shown.map(tile).join('') || '<p>여기에 남은 게임이 없어요.</p>'}</div></div>
+${g ? `<div id="tbar" role="group" aria-label="${app.esc(g.name)} 옮기기"><b>${app.esc(g.name)}</b><div>${T.map(([k, c]) => `<button data-a="tset" data-k="${k}" style="background:${c}" aria-pressed="${g.tier === k}">${k}</button>`).join('')}</div><div>${g.tier ? '<button data-a="tmove" data-n="-1" aria-label="앞으로">◀</button><button data-a="tmove" data-n="1" aria-label="뒤로">▶</button><button data-a="tset" data-k="">빼기</button>' : ''}<button data-a="tpick" data-id="${app.esc(g.id)}">닫기</button></div></div>` : ''}`;
+}
+// 화면을 먼저 바꾸고 저장은 차례대로 해요. 저장에 실패하면 원래 자리로 돌려놔요.
+function save(g, tier, tpos) {
+  const old = { tier: g.tier ?? null, tpos: g.tpos ?? null }, now = { tier, tpos }, id = g.id, fresh = g.fresh;
+  pend[id] = now;
+  if (fresh) app.games.push({ id, name: g.name, bgg: g.bgg, done: true, pri: 2, ...now }); else Object.assign(g, now);
+  queue = queue.then(async () => {
+    try { await (fresh ? db.doc('games/' + id).set({ name: g.name, bgg: g.bgg, done: true, pri: 2, at: Date.now(), ...now }) : db.doc('games/' + id).update(now)); if (pend[id] === now) delete pend[id]; }
+    catch {
+      if (pend[id] === now) { delete pend[id]; const x = app.games.find(x => x.id === id); if (x) fresh ? app.games.splice(app.games.indexOf(x), 1) : Object.assign(x, old); }
+      app.nav(); app.view(); app.toast('저장하지 못해서 원래 자리로 돌렸어요. 잠시 후 다시 해 주세요.');
+    }
+  });
+}
+function place(id, tier, before) {
+  const g = find(id); if (!g || !owner() || before === id) return;
+  if (!tier) { if (g.tier) save(g, null, null); }
+  else {
+    const l = list(tier).filter(x => x.id !== id); let i = before ? l.findIndex(x => x.id === before) : l.length; if (i < 0) i = l.length;
+    const a = l[i - 1]?.tpos, b = l[i]?.tpos, n = a == null ? (b == null ? 1 : b - 1) : b == null ? a + 1 : (a + b) / 2;
+    if (a != null && b != null && (n <= a || n >= b)) { l.splice(i, 0, g); l.forEach((x, j) => save(x, tier, j + 1)); } else save(g, tier, n);
+  }
+  app.nav(); app.view();
+}
+let drag = null;
+document.addEventListener('dragstart', e => { const t = e.target.closest?.('.tg'); if (!t || !owner()) return; drag = t.dataset.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); });
+document.addEventListener('dragend', () => { drag = null; mark(); });
+const mark = t => { document.querySelectorAll('.tier.over').forEach(x => x !== t && x.classList.remove('over')); t?.classList.add('over'); };
+document.addEventListener('dragover', e => { const t = drag && e.target.closest?.('.tier'); if (drag) mark(t); if (t) e.preventDefault(); });
+document.addEventListener('drop', e => {
+  const t = drag && e.target.closest?.('.tier'); if (!t) return; e.preventDefault();
+  const id = drag, on = e.target.closest('.tg'); drag = null; let before = null;
+  if (on) { const r = on.getBoundingClientRect(); before = e.clientX < r.left + r.width / 2 ? on.dataset.id : on.nextElementSibling?.dataset.id || null; }
+  pick = null; place(id, t.dataset.t, before);
+});
+
+// ---- 이미지 만들기 ----
+const raw = s => String(s || '').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n));
+const get = u => new Promise(done => { if (!u) return done(null); const m = new Image(); m.crossOrigin = 'anonymous'; setTimeout(() => done(null), 8000); m.onload = () => done(m); m.onerror = () => done(null); m.src = u; });
+async function art(g, name) { const main = raw(app.pic(g)), spare = app.bgg.find(b => g?.bgg ? b.id === g.bgg : app.key(b.name) === app.key(name))?.img; return { name, img: await get(main) || (spare && spare !== main ? await get(spare) : null), blocked: !!main }; }
+function wrap(x, text, w, max) {
+  const out = ['']; for (const ch of String(text)) { if (x.measureText(out.at(-1) + ch).width <= w) out[out.length - 1] += ch; else if (out.length < max) out.push(ch.trim()); else { out[out.length - 1] = out.at(-1).slice(0, -1) + '…'; break; } }
+  return out;
+}
+function paint(x, a, l, t, s) {
+  x.save(); x.beginPath(); x.roundRect(l, t, s, s, s * .1); x.clip();
+  if (a.img) { x.fillStyle = '#fff'; x.fillRect(l, t, s, s); const k = Math.max(s / a.img.width, s / a.img.height), w = a.img.width * k, h = a.img.height * k; x.imageSmoothingQuality = 'high'; x.drawImage(a.img, l + (s - w) / 2, t + (s - h) / 2, w, h); }
+  else { let h = 0; for (const c of a.name) h = (h * 31 + c.charCodeAt(0)) >>> 0; x.fillStyle = FILL[h % 6]; x.fillRect(l, t, s, s); x.fillStyle = '#2c1517'; x.textAlign = 'center'; x.textBaseline = 'middle'; const f = s * .15; x.font = f + 'px Jua'; const ls = wrap(x, a.name, s * .86, 4); ls.forEach((r, i) => x.fillText(r, l + s / 2, t + s / 2 + (i - (ls.length - 1) / 2) * f * 1.2)); }
+  x.restore();
+}
+const fonts = text => Promise.race([Promise.all(['40px Jua', '20px "Noto Sans KR"', '700 20px "Noto Sans KR"'].map(f => document.fonts.load(f, text).catch(() => {}))), new Promise(r => setTimeout(r, 4000))]);
+function sheet(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); return [c, x]; }
+function text(x, s, l, t, font, color = '#2c1517', align = 'left') { x.font = font; x.fillStyle = color; x.textAlign = align; x.textBaseline = 'alphabetic'; x.fillText(s, l, t); }
+function head(x, w, title, sub) { x.fillStyle = '#d5322e'; x.fillRect(0, 0, w, 170); text(x, title, 50, 92, '60px Jua', '#fff'); text(x, sub, 50, 136, '26px "Noto Sans KR"', '#fff'); }
+
+async function tierImage() {
+  const rows = await Promise.all(T.map(async ([k, c]) => [k, c, await Promise.all(list(k).map(g => art(g, g.name)))])), all = rows.flatMap(r => r[2]);
+  await fonts('여름쮸 보드게임 티어표SABCDF…0123456789' + all.map(a => a.name).join(''));
+  const W = 1200, L = 130, N = 7, G = 12, s = (W - L - G * (N + 1)) / N, high = n => Math.max(1, Math.ceil(n / N)) * (s + G) + G;
+  const [c, x] = sheet(W, 170 + rows.reduce((h, r) => h + high(r[2].length) + 6, 0));
+  head(x, W, '여름쮸 보드게임 티어표', `${all.length}개 게임`); let y = 176;
+  for (const [k, color, as] of rows) {
+    const h = high(as.length); x.fillStyle = '#ffeceb'; x.fillRect(0, y, W, h); x.fillStyle = color; x.fillRect(0, y, L, h); text(x, k, L / 2, y + h / 2 + 24, '68px Jua', '#2c1517', 'center');
+    as.forEach((a, i) => paint(x, a, L + G + i % N * (s + G), y + G + Math.floor(i / N) * (s + G), s)); y += h + 6;
+  }
+  return [c, all];
+}
+async function recapImage(unit, y, m, names) {
+  const at = unit === 'y' ? `${y}-` : `${y}-${String(m).padStart(2, '0')}-`, ps = app.plays.filter(p => String(p.date).startsWith(at)); if (!ps.length) return [null, []];
+  const by = new Map(); for (const p of ps) { const g = app.game(p), n = g?.name || p.name || '', k = g?.id || app.key(n), o = by.get(k) || { g, n, c: 0 }; o.c++; by.set(k, o); }
+  const gs = [...by.values()].sort((a, b) => b.c - a.c || a.n.localeCompare(b.n, 'ko')), as = await Promise.all(gs.map(o => art(o.g, o.n)));
+  const mins = ps.reduce((s, p) => s + (+p.minutes || 0), 0), who = {}; for (const p of ps) for (const q of app.people(p)) who[q.n] = (who[q.n] || 0) + 1;
+  const people = names ? Object.entries(who).sort((a, b) => b[1] - a[1]).map(([n, c]) => `${n} ${c}판`).join(' · ') : '';
+  const title = unit === 'y' ? `${y}년 플레이 결산` : `${y}년 ${m}월 플레이 결산`;
+  await fonts(title + '여름쮸 보드게임플레이한 날함께시간분판개일 ·×…0123456789' + people + gs.map(o => o.n).join(''));
+  const W = 1080, P = 50, N = gs.length <= 2 ? 2 : gs.length <= 9 ? 3 : gs.length <= 24 ? 4 : gs.length <= 60 ? 5 : 6, G = 22, s = (W - P * 2 - G * (N - 1)) / N, H = s + 78;
+  const [, probe] = sheet(1, 1); probe.font = '24px "Noto Sans KR"'; const pl = people ? wrap(probe, '함께한 사람  ' + people, W - P * 2, 4) : [];
+  const top = 330 + (pl.length ? pl.length * 34 + 16 : 0), [c, x] = sheet(W, top + Math.ceil(gs.length / N) * (H + 14) + 24);
+  head(x, W, title, '여름쮸 보드게임');
+  const st = [['플레이', ps.length + '판'], ['게임', gs.length + '개'], ['게임한 날', new Set(ps.map(p => p.date)).size + '일'], ...(mins ? [['시간', mins < 60 ? mins + '분' : Math.round(mins / 60) + '시간']] : [])];
+  st.forEach(([a, b], i) => { const l = P + i * (W - P * 2) / st.length; text(x, a, l, 222, '24px "Noto Sans KR"', '#74595b'); text(x, b, l, 280, '52px Jua'); });
+  pl.forEach((r, i) => text(x, r, P, 336 + i * 34, '24px "Noto Sans KR"', '#74595b'));
+  gs.forEach((o, i) => {
+    const l = P + i % N * (s + G), t = top + Math.floor(i / N) * (H + 14); paint(x, as[i], l, t, s);
+    if (o.c > 1) { x.font = '34px Jua'; const b = `×${o.c}`, w = x.measureText(b).width + 26; x.fillStyle = '#ffd043'; x.beginPath(); x.roundRect(l + s - w - 8, t + 8, w, 48, 14); x.fill(); text(x, b, l + s - w / 2 - 8, t + 44, '34px Jua', '#2c1517', 'center'); }
+    x.font = '700 23px "Noto Sans KR"'; wrap(x, o.n, s, 2).forEach((r, j) => text(x, r, l, t + s + 30 + j * 29, '700 23px "Noto Sans KR"'));
+  });
+  return [c, as];
+}
+let dlg, turn = 0, url = '', unit = 'm', ry = 0, rm = 0, names = false;
+function open(kind) {
+  if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'imgd'; dlg.setAttribute('aria-labelledby', 'im-t'); document.body.append(dlg); dlg.addEventListener('close', () => { turn++; }); }
+  app.close(); if (kind === 'recap' && !ry) { const d = new Date(); ry = d.getFullYear(); rm = d.getMonth() + 1; }
+  draw(kind); dlg.showModal();
+}
+async function draw(kind) {
+  const my = ++turn, recap = kind === 'recap', b = (k, t) => `<button data-a="runit" data-k="${k}" aria-pressed="${unit === k}">${t}</button>`;
+  dlg.innerHTML = `<h2 id="im-t">${recap ? '플레이 결산' : '티어표 이미지'}</h2>${recap ? `<div class="flt" style="margin-top:14px">${b('m', '월별')}${b('y', '연간')}<button data-a="rstep" data-n="-1" aria-label="이전">‹</button><b id="im-p">${ry}년${unit === 'm' ? ` ${rm}월` : ''}</b><button data-a="rstep" data-n="1" aria-label="다음">›</button></div><label class="c"><input type="checkbox" id="im-n" ${names ? 'checked' : ''}>함께한 사람 이름 넣기</label>` : ''}<div id="im-v"><p role="status">이미지를 만드는 중…</p></div><div class="foot"><button data-a="close">닫기</button><button class="go" id="im-s" data-a="imsave" disabled>이미지 저장</button></div>`;
+  if (recap) dlg.querySelector('#im-n').onchange = e => { names = e.target.checked; draw(kind); };
+  const v = dlg.querySelector('#im-v');
+  try {
+    const [c, as] = recap ? await recapImage(unit, ry, rm, names) : await tierImage(); if (my !== turn) return;
+    if (!c || !as.length) { v.innerHTML = `<p>${recap ? '이 기간에는 플레이 기록이 없어요.' : '티어에 넣은 게임이 아직 없어요.'}</p>`; return; }
+    const blob = await new Promise(r => c.toBlob(r, 'image/png')); if (my !== turn) return; if (!blob) throw 0;
+    URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
+    const im = Object.assign(new Image(), { src: url, alt: '만든 이미지 미리보기' }); v.replaceChildren(im);
+    const no = as.filter(a => !a.img && a.blocked).map(a => a.name); if (no.length) { const p = document.createElement('p'); p.className = 'meta'; p.textContent = `표지 대신 이름으로 나온 게임: ${no.join(', ')}\n원래 사이트가 이미지 합치기를 막아서 그래요. 게임 수정 창에 표지 이미지를 복사해서 붙여넣고 저장하면 표지로 나와요.`; v.append(p); }
+    dlg.querySelector('#im-s').disabled = false; dlg.dataset.file = recap ? `play-${ry}${unit === 'm' ? '-' + String(rm).padStart(2, '0') : ''}.png` : 'boardgame-tier.png';
+  } catch { if (my === turn) v.innerHTML = '<p>이미지를 만들지 못했어요. 잠시 후 다시 해 주세요.</p>'; }
+}
+window.Tier = {
+  KEYS, view, start: d => { db = d; }, count: () => app.games.filter(g => KEYS.includes(g.tier)).length,
+  patch: a => { for (const id in pend) { const g = a.find(g => g.id === id); if (g) Object.assign(g, pend[id]); else if (id.startsWith('bgg-')) { const x = app.games.find(g => g.id === id); if (x) a.push(x); } } return a; },
+  // 게임 수정 창에서 티어를 바꿨을 때 저장할 값
+  field: (t, old) => t === (old?.tier || '') ? {} : t ? { tier: t, tpos: (list(t).at(-1)?.tpos || 0) + 1 } : { tier: null, tpos: null },
+  actions: {
+    tpick: b => { if (!owner()) return; const id = b.dataset.id; pick = pick === id ? null : id; app.view(); document.querySelector(`.tg[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); },
+    tset: b => { const id = pick, k = b.dataset.k, was = find(id)?.tier || ''; if (was === k) return; if (!was) pick = null; place(id, k); },
+    tmove: b => { const g = find(pick), l = list(g.tier), i = l.indexOf(g), n = +b.dataset.n; if (n < 0 ? i > 0 : i < l.length - 1) place(g.id, g.tier, l[n < 0 ? i - 1 : i + 2]?.id); document.querySelector(`[data-a=tmove][data-n="${n}"]`)?.focus({ preventScroll: true }); },
+    tonly: b => { only = b.dataset.k; app.view(); }, timg: () => open('tier'), recap: () => open('recap'),
+    runit: b => { unit = b.dataset.k; draw('recap'); },
+    rstep: b => { const n = +b.dataset.n; if (unit === 'y') ry += n; else { const d = new Date(ry, rm - 1 + n, 1); ry = d.getFullYear(); rm = d.getMonth() + 1; } draw('recap'); },
+    imsave: () => { const a = document.createElement('a'); a.href = url; a.download = dlg.dataset.file; a.click(); },
+  },
+};
+}

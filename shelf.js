@@ -184,7 +184,7 @@ function clip() {
   const name = s(d.t).split(/\s+[|·–-]\s+/).filter(x => !/보드라이프|boardlife|boardgamegeek|^board game$/i.test(x)).join(' - ').slice(0, 100);
   const g = app.games.find(x => life && new RegExp('/game/' + life + '(?!\\d)').test(x.life || '') || geek && x.bgg === geek) || app.games.find(x => [x.name, ...(x.alias || [])].some(y => app.key(y) === app.key(name)));
   const got = { low: i(d.l), high: i(d.h), short: i(d.s), long: i(d.e), weight: d.w >= 1 && d.w <= 5 ? n(d.w) : null, geekRating: d.r > 0 && d.r <= 10 ? n(d.r) : null, life: life ? 'https://boardlife.co.kr/game/' + life : '', bgg: geek };
-  const base = g ? { ...g, ...own(g), top: typeof g.top === 'number' } : { name }; for (const k in got) if (base[k] == null || base[k] === '') base[k] = got[k];
+  const base = g ? { ...g, ...own(g)} : { name }; for (const k in got) if (base[k] == null || base[k] === '') base[k] = got[k];
   if (/^https:\/\//.test(s(d.i))) base.cover = s(d.i);
   app.close(); app.openGame(g?.id || null, base); app.toast(g ? '있던 게임에 담아 왔어요. 확인하고 저장해 주세요.' : '담아 왔어요. 보유나 위시를 고르고 저장해 주세요.');
 }
@@ -209,7 +209,7 @@ window.Shelf = {
     sreset: () => { Object.assign(st, { two: false, people: '', time: '', level: '', sf: '', bucket: '' }); st.g.clear(); app.$('q').value = ''; app.view(); },
     pick: () => detail(shown[Math.floor(Math.random() * shown.length)], true), detail: b => detail(find(b)), clip: clipHelp, release: b => release(find(b)), record: b => record(ledger.find(r => r.id === b.dataset.id)), move,
     restore: async b => { const g = find(b), out = g.out; if (await upd(g.id, { out: null, owned: true })) { app.close(); app.toast('보유 게임으로 되돌렸어요.', () => db.doc('games/' + g.id).update({ out, owned: false })); } },
-    shplay: b => { const g = find(b); app.close(); app.newplay({ name: g.name, rating: g.rating }); }, shedit: b => { const g = find(b); app.close(); app.openGame(g.id, { ...g, top: typeof g.top === 'number' }); },
+    shplay: b => { const g = find(b); app.close(); app.newplay({ name: g.name, rating: g.rating }); }, shedit: b => { const g = find(b); app.close(); app.openGame(g.id, g); },
   },
 };
 document.addEventListener('change', e => { const k = e.target.dataset?.s; if (!k) return; st[k] = e.target.value; if (k === 'by') st.bucket = ''; if (k === 'people') st.two = false; const id = e.target.id; app.view(); app.$(id)?.focus({ preventScroll: true }); });
