@@ -50,7 +50,7 @@ p{margin:4px 0;white-space:pre-line}
 .act{display:flex;flex-wrap:wrap}.act button{font-size:14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:24px 18px}
 .grid .cov{font-size:23px;margin-bottom:8px;padding:12px}.grid .cov img{width:calc(100% + 24px);height:calc(100% + 24px);margin:-12px}
-.bgg{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:12px;margin-top:16px}.bgg button{padding:0;background:none;text-align:left;font-size:13px;line-height:1.3;display:flex;flex-direction:column;justify-content:start;gap:5px}.bgg .cov{width:100%}.bgg [aria-pressed=false] .cov{filter:grayscale(1);opacity:.38}.bgg [aria-pressed=true] .cov{box-shadow:0 0 0 4px var(--sun)}
+.bgg{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:12px;margin-top:16px}.bgg button{padding:0;background:none;text-align:left;font-size:13px;line-height:1.3;display:flex;flex-direction:column;justify-content:start;gap:5px}.bgg .cov{width:100%}.bgg [aria-pressed=false] .cov{filter:grayscale(1);opacity:.5}.bgg [aria-pressed=true] .cov{box-shadow:0 0 0 4px var(--sun)}
 .rank{display:grid;grid-template-columns:52px 60px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .rank .num{font-size:30px;text-align:center}.rank:nth-child(-n+3) .num{color:var(--link);font-size:40px}
 .rank .cov{font-size:13px;padding:4px}
@@ -136,8 +136,8 @@ let bgg=[],lit={},db=null,assets=null,games=[],plays=[],ready={games:0,plays:0},
 mon=new Date(mon.getFullYear(),mon.getMonth(),1);
 const game=p=>games.find(g=>g.id===p.gameId)||games.find(g=>key(g.name)===key(p.name)),pname=p=>game(p)?.name||p.name||'';
 const people=p=>Array.isArray(p.people)?p.people:[];
-const cover=(name,photo)=>{let h=0;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;return `<div class="cov" style="background:${COL[h%6]}">${photo?`<img loading="lazy" alt="" src="${photo}">`:esc(name)}</div>`};
-const pic=(g,ph)=>{const id=ph||g?.photo;return id?photoUrl(id):/^(covers\/[\w-]+\.webp$|https:\/\/)/.test(g?.cover||'')?esc(g.cover):''};
+const cover=(name,photo)=>{let h=0;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;return `<div class="cov" style="background:${COL[h%6]}">${photo?`<img loading="lazy" alt="" src="${photo}" data-n="${esc(name)}" onerror="this.replaceWith(this.dataset.n)">`:esc(name)}</div>`};
+const pic=(g,ph)=>{const id=ph||g?.photo;return id?photoUrl(id):/^(covers\/[\w-]+\.webp$|https:\/\/)/.test(g?.cover||'')?esc(g.cover):esc((g&&bgg.find(b=>g.bgg?b.id===g.bgg:key(b.name)===key(g.name))?.img)||'')};
 const played=g=>!!g&&(!!g.done||plays.some(p=>game(p)===g)),bg=b=>games.find(g=>g.bgg===b.id)||games.find(g=>!g.bgg&&key(g.name)===key(b.name)),isLit=b=>!!lit[b.id]||played(bg(b));
 const tops=()=>games.filter(g=>typeof g.top==='number').sort((a,b)=>a.top-b.top);
 const count=()=>{const m={};for(const p of plays){const k=game(p)?.id||key(p.name);m[k]=(m[k]||0)+1}return m};
@@ -166,7 +166,7 @@ function vPlays(q){let a=plays.filter(p=>(!day||p.date===day)&&(!q||key([pname(p
 function vTop(q){const t=tops();if(!t.length)return empty('나만의 순위를 만들어 보세요.','add','첫 게임 넣기');const c=count();
  return t.map((g,i)=>[g,i]).filter(([g])=>!q||key(g.name).includes(q)).map(([g,i])=>`<div class="rank"><div class="num">${i+1}</div>${cover(g.name,pic(g))}<div><h3>${esc(g.name)}</h3><div class="meta">${esc([g.rating!=null?'평점 '+g.rating:'',(c[g.id]||0)+'판'].filter(Boolean).join(' · '))}</div>${g.memo?`<p>${esc(g.memo)}</p>`:''}</div><div class="act ed"><button class="x" data-a="up" data-id="${esc(g.id)}" aria-label="위로">▲</button><button class="x" data-a="down" data-id="${esc(g.id)}" aria-label="아래로">▼</button><input type="number" min="1" max="${t.length}" value="${i+1}" data-rank="${esc(g.id)}" aria-label="${esc(g.name)} 순위"><button class="x" data-a="editgame" data-id="${esc(g.id)}">수정</button></div></div>`).join('')||'<p>맞는 게임이 없어요.</p>'}
 function vBgg(q){if(!bgg.length)return '<p>순위를 불러오는 중…</p>';const n=bgg.filter(isLit).length;
- return `<p><b class="num" style="font-size:30px">${n} / 100</b></p><p class="meta">해본 게임의 불을 켜 보세요. 플레이를 기록한 게임은 저절로 켜져요. 순위는 2026년 12월 29일 기준이에요.</p><div class="bgg">${bgg.map((b,i)=>[b,i]).filter(([b])=>!q||key(b.name+b.en).includes(q)).map(([b,i])=>{const g=bg(b),l=isLit(b);return `<button data-a="lit" data-id="${b.id}" aria-pressed="${l}" title="${esc(b.en)}">${cover(b.name,pic(g))}<span><b>${i+1}</b> ${esc(b.name)}${g?.owned?' · 보유':''}</span></button>`}).join('')}</div>`}
+ return `<p><b class="num" style="font-size:30px">${n} / 100</b></p><p class="meta">해본 게임의 불을 켜 보세요. 플레이를 기록한 게임은 저절로 켜져요. 순위는 2026년 12월 29일 기준이에요.</p><div class="bgg">${bgg.map((b,i)=>[b,i]).filter(([b])=>!q||key(b.name+b.en).includes(q)).map(([b,i])=>{const g=bg(b),l=isLit(b);return `<button data-a="lit" data-id="${b.id}" aria-pressed="${l}" title="${esc(b.en)}">${cover(b.name,pic(g)||esc(b.img||''))}<span><b>${i+1}</b> ${esc(b.name)}${g?.owned?' · 보유':''}</span></button>`}).join('')}</div>`}
 function vGames(q){const c=count(),s=$('sort').value;let a=games.filter(g=>tab==='games'||g[tab]);
  if(!a.length)return empty({want:'해보고 싶은 게임을 모아 두세요.',wish:'사고 싶은 게임을 모아 두세요.',games:'등록한 게임이 여기에 모여요.'}[tab],'add',TABS[tab][1]);
  const total=tab==='wish'?a.reduce((x,g)=>x+(+g.price||0),0):0;
@@ -243,7 +243,7 @@ async function boot(){const c=window.claude;const slow=setTimeout(()=>say('기�
  db.collection('bgg').onSnapshot(s=>{lit=Object.fromEntries(s.docs.map(d=>[d.id,1]));nav();if(tab==='bgg')view()},()=>{});
  for(const k of['games','plays'])db.collection(k).onSnapshot(s=>{const a=s.docs.map(d=>({...d.data(),id:d.id}));k==='games'?games=a:plays=a;if(!s.metadata.fromCache||a.length)ready[k]=1;if(!s.metadata.fromCache)ready[k]=2;if(ready.games===2&&ready.plays===2){clearTimeout(slow);say('')}all();if(ready.games===2&&ready.plays===2)Shelf.clip()},()=>{clearTimeout(slow);say('기록 저장소와 연결이 끊겼어요. 페이지를 다시 열어 주세요.')})}
 const start=d=>{if(d?.tab){tab=d.tab;sorts=d.sorts||{};day=d.day||''}go();if(d?.q)$('q').value=d.q;if(d?.v){if(d.cur.k==='play')openPlay(d.cur.id,d.v,d.ps);else if(d.cur.k==='game')openGame(d.cur.id,d.v);else{cur=d.cur;fill($('bulkf'),d.v);$('bulkd').showModal()}}};
-fetch('bgg.json').then(r=>r.json()).then(a=>{bgg=a;nav();if(tab==='bgg')view()}).catch(()=>{});
+fetch('bgg.json').then(r=>r.json()).then(a=>{bgg=a;nav();view()}).catch(()=>{});
 stats();cal();const hot=window.claude?.hot;
 hot?.snapshot?.(()=>{const f=document.querySelector('dialog[open] form');return{tab,sorts,day,q:$('q').value,...(f&&cur?{cur,v:vals(f),ps:rows()}:{})}});
 hot?.ready?hot.ready(start):start(hot?.data??{});boot()}
